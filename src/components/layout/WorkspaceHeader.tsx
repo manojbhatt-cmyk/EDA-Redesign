@@ -36,7 +36,8 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   }, []);
 
   return (
-    <header className="flex h-14 items-center justify-between border-b border-[#E5EAF0] bg-white px-4 lg:px-6">
+    <header className="border-b border-[#E5EAF0] bg-white px-6 lg:px-12">
+      <div className="flex h-14 w-full max-w-[1440px] items-center justify-between">
       {/* Left: Mobile Menu + Breadcrumb */}
       <div className="flex min-w-0 items-center gap-2.5">
         <button
@@ -126,6 +127,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         >
           D
         </div>
+      </div>
       </div>
     </header>
   );

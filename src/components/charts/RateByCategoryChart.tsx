@@ -14,15 +14,15 @@ export const RateByCategoryChart: React.FC<RateByCategoryChartProps> = ({
   const maxRate = Math.max(...items.map((item) => item.totalRate), 1);
 
   return (
-    <div className="rounded-xl border border-[#E5EAF0] bg-white p-5">
+    <div className="flex h-full flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
       <div className="mb-4 flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-[15px] font-semibold text-[#172B45]">Reservation Rate by Category</h3>
-          <p className="text-xs text-[#667085]">
+          <h3 className="text-[16px] font-semibold text-[#172B45]">Reservation Rate by Category</h3>
+          <p className="mt-0.5 text-[13px] text-[#667085]">
             Total reservation rate by rate type group code (sorted descending)
           </p>
         </div>
-        <span className="rounded-md bg-[#EBF3FB] px-2 py-0.5 text-[11px] font-medium text-[#2568B2]">
+        <span className="shrink-0 rounded-md bg-[#EBF3FB] px-2.5 py-1 text-[12px] font-medium text-[#2568B2]">
           Top: {items[0]?.code} ({items[0]?.sharePct}%)
         </span>
       </div>
@@ -43,10 +43,10 @@ export const RateByCategoryChart: React.FC<RateByCategoryChartProps> = ({
               onClick={() => onSelectCategory?.(item.code)}
               className="group block w-full rounded-lg px-2 py-1 text-left transition-colors hover:bg-[#F5F7FA]"
             >
-              <div className="mb-1 flex items-center justify-between text-xs">
+              <div className="mb-1 flex items-center justify-between text-[13px]">
                 <div className="flex items-center gap-2">
                   <span
-                    className={`inline-block w-9 font-semibold ${
+                    className={`inline-block w-10 font-semibold ${
                       isTop ? 'text-[#2568B2]' : 'text-[#172B45]'
                     }`}
                   >
@@ -56,7 +56,7 @@ export const RateByCategoryChart: React.FC<RateByCategoryChartProps> = ({
                 </div>
                 <div className="flex items-center gap-2 tabular-nums">
                   <span className="font-semibold text-[#172B45]">{formattedM}</span>
-                  <span className="w-9 text-right text-[#667085]">({item.sharePct}%)</span>
+                  <span className="w-11 text-right text-[#667085]">({item.sharePct}%)</span>
                 </div>
               </div>
 

@@ -87,44 +87,46 @@ export function App() {
             <main
               role="tabpanel"
               aria-labelledby={`tab-${activeTab}`}
-              className={`mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 transition-[padding] duration-200 lg:px-6 ${
+              className={`w-full flex-1 px-6 py-6 transition-[padding] duration-200 lg:px-12 ${
                 aiOpen ? 'sm:pr-[396px]' : ''
               }`}
             >
-              {activeTab === 'overview' && (
-                <OverviewTab
-                  onNavigateToData={handleNavigateToData}
-                  onAskAi={handleAskAi}
-                  onShowToast={showToast}
-                />
-              )}
-              {activeTab === 'data' && (
-                <DataTab
-                  initialIssueId={pendingIssueId}
-                  onClearInitialIssue={() => setPendingIssueId(null)}
-                />
-              )}
-              {activeTab === 'source' && (
-                <SourceTab
-                  workspaceName={workspaceName}
-                  onRenameWorkspace={setWorkspaceName}
-                  onShowToast={showToast}
-                />
-              )}
-              {activeTab === 'alerts' && (
-                <AlertsTab
-                  alerts={alerts}
-                  onUpdateAlerts={setAlerts}
-                  onShowToast={showToast}
-                />
-              )}
-              {activeTab === 'reports' && (
-                <ReportsTab
-                  schedules={schedules}
-                  onUpdateSchedules={setSchedules}
-                  onShowToast={showToast}
-                />
-              )}
+              <div className="w-full max-w-[1440px]">
+                {activeTab === 'overview' && (
+                  <OverviewTab
+                    onNavigateToData={handleNavigateToData}
+                    onAskAi={handleAskAi}
+                    onShowToast={showToast}
+                  />
+                )}
+                {activeTab === 'data' && (
+                  <DataTab
+                    initialIssueId={pendingIssueId}
+                    onClearInitialIssue={() => setPendingIssueId(null)}
+                  />
+                )}
+                {activeTab === 'source' && (
+                  <SourceTab
+                    workspaceName={workspaceName}
+                    onRenameWorkspace={setWorkspaceName}
+                    onShowToast={showToast}
+                  />
+                )}
+                {activeTab === 'alerts' && (
+                  <AlertsTab
+                    alerts={alerts}
+                    onUpdateAlerts={setAlerts}
+                    onShowToast={showToast}
+                  />
+                )}
+                {activeTab === 'reports' && (
+                  <ReportsTab
+                    schedules={schedules}
+                    onUpdateSchedules={setSchedules}
+                    onShowToast={showToast}
+                  />
+                )}
+              </div>
             </main>
           </>
         ) : (

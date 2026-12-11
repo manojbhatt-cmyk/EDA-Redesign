@@ -916,3 +916,210 @@ export const TIME_COLUMNS = [
   { name: 'Booking_Dt', label: 'Booking Date', range: '14 May 2025 to 30 Apr 2026' },
   { name: 'Cancel_Dt', label: 'Cancellation Date', range: '12 Aug 2025 to 28 Apr 2026' },
 ];
+
+export interface SampleReservationRow {
+  Chain_NM: string;
+  Hotel_Long_Nm: string;
+  HOTEL_CITY: string | null;
+  Hotel_ID: string;
+  Arrival_Dt: string;
+  Depart_Dt: string;
+  Nights_Qty: number;
+  Room_Qty: number;
+  Rate_Typ_Cd: string;
+  Total_Res_Rate: number | null;
+  Res_Status_Cd: string;
+}
+
+export const SAMPLE_ROWS: SampleReservationRow[] = [
+  {
+    Chain_NM: 'Indian Hotels Company Limited',
+    Hotel_Long_Nm: 'Taj Skyline Ahmedabad',
+    HOTEL_CITY: null,
+    Hotel_ID: '31853',
+    Arrival_Dt: '2025-09-08',
+    Depart_Dt: '2025-09-09',
+    Nights_Qty: 1,
+    Room_Qty: 1,
+    Rate_Typ_Cd: 'NPCRD',
+    Total_Res_Rate: 18450,
+    Res_Status_Cd: 'Checked Out',
+  },
+  {
+    Chain_NM: 'Indian Hotels Company Limited',
+    Hotel_Long_Nm: 'Taj Lakefront Bhopal',
+    HOTEL_CITY: null,
+    Hotel_ID: '36132',
+    Arrival_Dt: '2025-08-30',
+    Depart_Dt: '2025-08-31',
+    Nights_Qty: 1,
+    Room_Qty: 1,
+    Rate_Typ_Cd: 'N66K',
+    Total_Res_Rate: 22100,
+    Res_Status_Cd: 'Checked Out',
+  },
+  {
+    Chain_NM: 'Indian Hotels Company Limited',
+    Hotel_Long_Nm: 'Raajisa, Kumbalgarh - IHCL SeleQtions',
+    HOTEL_CITY: null,
+    Hotel_ID: '47380',
+    Arrival_Dt: '2025-08-16',
+    Depart_Dt: '2025-08-17',
+    Nights_Qty: 1,
+    Room_Qty: 1,
+    Rate_Typ_Cd: 'OMTTHW',
+    Total_Res_Rate: 31200,
+    Res_Status_Cd: 'Checked Out',
+  },
+  {
+    Chain_NM: 'Indian Hotels Company Limited',
+    Hotel_Long_Nm: 'Umaid Bhawan Palace Jodhpur',
+    HOTEL_CITY: null,
+    Hotel_ID: '75726',
+    Arrival_Dt: '2026-01-11',
+    Depart_Dt: '2026-01-14',
+    Nights_Qty: 3,
+    Room_Qty: 1,
+    Rate_Typ_Cd: 'T03N',
+    Total_Res_Rate: 148500,
+    Res_Status_Cd: 'Confirmed',
+  },
+  {
+    Chain_NM: 'Indian Hotels Company Limited',
+    Hotel_Long_Nm: 'Gateway Nashik',
+    HOTEL_CITY: null,
+    Hotel_ID: '75710',
+    Arrival_Dt: '2025-10-25',
+    Depart_Dt: '2025-10-26',
+    Nights_Qty: 1,
+    Room_Qty: 1,
+    Rate_Typ_Cd: 'NPSBB',
+    Total_Res_Rate: null,
+    Res_Status_Cd: 'Cancelled',
+  },
+  {
+    Chain_NM: 'Indian Hotels Company Limited',
+    Hotel_Long_Nm: 'Gateway Diu',
+    HOTEL_CITY: null,
+    Hotel_ID: '49717',
+    Arrival_Dt: '2025-08-01',
+    Depart_Dt: '2025-08-02',
+    Nights_Qty: 1,
+    Room_Qty: 1,
+    Rate_Typ_Cd: 'T05',
+    Total_Res_Rate: 14900,
+    Res_Status_Cd: 'Checked Out',
+  },
+  {
+    Chain_NM: 'Indian Hotels Company Limited',
+    Hotel_Long_Nm: 'Taj Club House Chennai',
+    HOTEL_CITY: null,
+    Hotel_ID: '75731',
+    Arrival_Dt: '2025-11-08',
+    Depart_Dt: '2025-11-11',
+    Nights_Qty: 3,
+    Room_Qty: 1,
+    Rate_Typ_Cd: 'NPSBB',
+    Total_Res_Rate: 42300,
+    Res_Status_Cd: 'Checked Out',
+  },
+  {
+    Chain_NM: 'Indian Hotels Company Limited',
+    Hotel_Long_Nm: 'Vivanta Thane LBS Road',
+    HOTEL_CITY: null,
+    Hotel_ID: '50287',
+    Arrival_Dt: '2025-12-05',
+    Depart_Dt: '2025-12-07',
+    Nights_Qty: 2,
+    Room_Qty: 1,
+    Rate_Typ_Cd: 'NPSBB',
+    Total_Res_Rate: 26800,
+    Res_Status_Cd: 'Checked Out',
+  },
+  {
+    Chain_NM: 'Indian Hotels Company Limited',
+    Hotel_Long_Nm: 'Taj Alibaug Resort & Spa, Maharashtra',
+    HOTEL_CITY: null,
+    Hotel_ID: '49724',
+    Arrival_Dt: '2025-09-29',
+    Depart_Dt: '2025-09-30',
+    Nights_Qty: 1,
+    Room_Qty: 1,
+    Rate_Typ_Cd: 'PFGEBN',
+    Total_Res_Rate: 39500,
+    Res_Status_Cd: 'Checked Out',
+  },
+];
+
+export interface WorkspaceMetricItem {
+  id: string;
+  name: string;
+  description: string;
+  value: string;
+  pinned: boolean;
+}
+
+export const WORKSPACE_METRICS: WorkspaceMetricItem[] = [
+  {
+    id: 'm-total-res',
+    name: 'Total hotel reservations',
+    description: 'Count of all reservation records in the dataset.',
+    value: '471,720',
+    pinned: true,
+  },
+  {
+    id: 'm-avg-rate',
+    name: 'Average rate per reservation',
+    description: 'Mean Total_Res_Rate across all priced bookings.',
+    value: '36,315',
+    pinned: true,
+  },
+  {
+    id: 'm-cancel-share',
+    name: 'Cancelled reservations share',
+    description: 'Percentage of bookings marked as cancelled; reflects booking reliability.',
+    value: '15.2%',
+    pinned: true,
+  },
+  {
+    id: 'm-loyal-share',
+    name: 'Loyal customer share',
+    description: 'Share of bookings from repeat loyalty members.',
+    value: '54.3%',
+    pinned: true,
+  },
+  {
+    id: 'm-total-nights',
+    name: 'Total nights stayed',
+    description: 'Sum of Nights_Qty added up across all hotel reservations.',
+    value: '913,372',
+    pinned: false,
+  },
+  {
+    id: 'm-total-rooms',
+    name: 'Total rooms booked',
+    description: 'Sum of Room_Qty added up across all hotel reservations.',
+    value: '472,781',
+    pinned: false,
+  },
+];
+
+export interface CustomMeasureItem {
+  id: string;
+  name: string;
+  formula: string;
+  status: 'Verified' | 'Draft';
+  value: string;
+  lastRun: string;
+}
+
+export const INITIAL_CUSTOM_MEASURES: CustomMeasureItem[] = [
+  {
+    id: 'cm-bookings',
+    name: 'bookings',
+    formula: 'count(*)',
+    status: 'Draft',
+    value: '471,720',
+    lastRun: 'Today, 03:22 PM',
+  },
+];

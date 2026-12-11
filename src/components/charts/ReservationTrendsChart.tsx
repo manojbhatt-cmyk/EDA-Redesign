@@ -40,40 +40,40 @@ export const ReservationTrendsChart: React.FC<ReservationTrendsChartProps> = ({ 
   const hovered = hoveredIdx !== null ? data[hoveredIdx] : null;
 
   return (
-    <div className="rounded-xl border border-[#E5EAF0] bg-white p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="flex h-full flex-col rounded-xl border border-[#E5EAF0] bg-white p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-[15px] font-semibold text-[#172B45]">Reservation Trends</h3>
-          <p className="text-xs text-[#667085]">
+          <h3 className="text-[16px] font-semibold text-[#172B45]">Reservation Trends</h3>
+          <p className="mt-0.5 text-[13px] text-[#667085]">
             Number of reservations by arrival date ({granularity.toLowerCase()})
           </p>
         </div>
 
-        <div className="flex items-center gap-3 text-xs">
-          <span className="inline-flex items-center gap-1.5 text-[#172B45]">
-            <span className="h-2 w-2 rounded-full bg-[#2568B2]" />
+        <div className="flex items-center gap-3 text-[13px]">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[#172B45]">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#2568B2]" />
             Reservations
           </span>
           <button
             type="button"
             onClick={() => setShowRateOverlay((v) => !v)}
             aria-pressed={showRateOverlay}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[12px] font-medium transition-colors ${
               showRateOverlay
                 ? 'border-[#4FC6DF] bg-[#EBF9FC] text-[#0E7490]'
                 : 'border-[#E5EAF0] bg-white text-[#667085] hover:text-[#172B45]'
             }`}
           >
-            <span className="h-2 w-2 rounded-full bg-[#4FC6DF]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#4FC6DF]" />
             Total Rate (M)
           </button>
         </div>
       </div>
 
-      <div className="relative">
+      <div className="relative flex flex-1 items-center">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="h-[220px] w-full overflow-visible"
+          className="h-full min-h-[260px] w-full overflow-visible"
           role="img"
           aria-label="Reservation trends over time chart"
         >
@@ -102,7 +102,7 @@ export const ReservationTrendsChart: React.FC<ReservationTrendsChartProps> = ({ 
                   x={padL - 8}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-[#98A2B3] text-[10px]"
+                  className="fill-[#667085] text-[12px]"
                 >
                   {labelVal >= 1000 ? `${(labelVal / 1000).toFixed(1)}K` : labelVal}
                 </text>
@@ -143,7 +143,7 @@ export const ReservationTrendsChart: React.FC<ReservationTrendsChartProps> = ({ 
                 x={getX(i)}
                 y={height - 10}
                 textAnchor="middle"
-                className="fill-[#98A2B3] text-[10px]"
+                className="fill-[#667085] text-[12px]"
               >
                 {d.label.replace(', 202', " '2")}
               </text>

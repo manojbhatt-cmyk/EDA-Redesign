@@ -174,9 +174,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Desktop Sidebar */}
+      {/* Desktop Sidebar — locked to viewport height so full sidebar stays visible */}
       <aside
-        className={`hidden shrink-0 border-r border-[#E5EAF0] bg-white transition-[width] duration-200 lg:block ${
+        className={`sticky top-0 hidden h-screen shrink-0 overflow-hidden border-r border-[#E5EAF0] bg-white transition-[width] duration-200 lg:block ${
           collapsed ? 'w-[64px]' : 'w-[210px]'
         }`}
       >
