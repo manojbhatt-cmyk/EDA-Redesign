@@ -27,7 +27,7 @@ const TABS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'data', label: 'Data', icon: Database },
+  { id: 'data', label: 'Details', icon: Database },
   { id: 'source', label: 'Source', icon: Sliders },
   { id: 'alerts', label: 'Alerts', icon: Bell },
   { id: 'reports', label: 'Reports', icon: FileBarChart2 },

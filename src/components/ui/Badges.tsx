@@ -18,17 +18,17 @@ import type { AlertStatus, SemanticType, Severity } from '../../types/workspace'
 export const SeverityBadge: React.FC<{ severity: Severity }> = ({ severity }) => {
   const config = {
     serious: {
-      label: 'Serious',
+      label: 'Needs attention',
       icon: AlertCircle,
       cls: 'bg-[#FEF3F2] text-[#B42318] border-[#FECDCA]',
     },
     moderate: {
-      label: 'Moderate',
+      label: 'Needs review',
       icon: AlertTriangle,
       cls: 'bg-[#FFFAEB] text-[#B54708] border-[#FEDF89]',
     },
     minor: {
-      label: 'Minor',
+      label: 'Informational',
       icon: Info,
       cls: 'bg-[#F2F4F7] text-[#344054] border-[#E4E7EC]',
     },

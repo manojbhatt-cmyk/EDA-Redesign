@@ -226,7 +226,7 @@ export function App() {
             issues, AI findings, and trend charts.
           </li>
           <li>
-            <strong className="text-[#172B45]">Data:</strong> Detailed quality issue breakdown and
+            <strong className="text-[#172B45]">Details:</strong> Detailed quality issue breakdown and
             searchable 32-column explorer.
           </li>
           <li>

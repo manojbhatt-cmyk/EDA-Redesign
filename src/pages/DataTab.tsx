@@ -199,7 +199,7 @@ export const DataTab: React.FC<DataTabProps> = ({
       {/* A. Page Header */}
       <section className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-[#172B45]">Data Explorer</h1>
+          <h1 className="text-[26px] font-semibold tracking-tight text-[#172B45]">Details</h1>
           <p className="mt-1.5 text-[14px] leading-relaxed text-[#667085]">
             Inspect your dataset structure, preview sample records, and review quality issues.
           </p>
@@ -364,13 +364,13 @@ export const DataTab: React.FC<DataTabProps> = ({
 
               <div className="flex flex-wrap items-center gap-4 text-[13px]">
                 <span className="inline-flex items-center gap-1.5 font-medium text-[#B42318]">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#F04438]" />7 Serious
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#F04438]" />7 Needs attention
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-medium text-[#B54708]">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#F79009]" />8 Moderate
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#F79009]" />8 Needs review
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-medium text-[#475467]">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#98A2B3]" />6 Minor
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#98A2B3]" />6 Informational
                 </span>
               </div>
             </button>

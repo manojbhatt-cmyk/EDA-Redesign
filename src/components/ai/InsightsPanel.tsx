@@ -162,7 +162,7 @@ export const InsightsPanel: React.FC<InsightsPanelProps> = ({
           className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#E5EAF0] bg-white px-3.5 py-2 text-[12px] font-medium text-[#172B45] transition-colors hover:border-[#2568B2]/40 hover:text-[#2568B2]"
         >
           <Database className="h-3.5 w-3.5 text-[#2568B2]" aria-hidden="true" />
-          <span>Inspect data quality in Data tab</span>
+          <span>Inspect data quality in Details tab</span>
         </button>
       </div>
     </aside>

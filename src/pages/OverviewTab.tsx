@@ -418,7 +418,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             <span className="text-[13px] font-medium text-[#B54708]">issues</span>
           </div>
           <div className="mt-4 truncate border-t border-[#F2F4F7] pt-3 text-[13px] text-[#667085]">
-            7 serious · 8 moderate · 6 minor
+            7 needs attention · 8 needs review · 6 informational
           </div>
         </div>
 
@@ -464,13 +464,13 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 
           <div className="flex flex-wrap items-center gap-4 text-[13px]">
             <span className="inline-flex items-center gap-1.5 font-medium text-[#B42318]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#F04438]" />7 Serious
+              <span className="h-2.5 w-2.5 rounded-full bg-[#F04438]" />7 Needs attention
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium text-[#B54708]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#F79009]" />8 Moderate
+              <span className="h-2.5 w-2.5 rounded-full bg-[#F79009]" />8 Needs review
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium text-[#475467]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#98A2B3]" />6 Minor
+              <span className="h-2.5 w-2.5 rounded-full bg-[#98A2B3]" />6 Informational
             </span>
             <button
               type="button"
@@ -564,7 +564,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                         onClick={() => onNavigateToData(issue.id)}
                         className="inline-flex items-center gap-1 pt-1 text-[13px] font-medium text-[#2568B2] hover:underline"
                       >
-                        <span>Inspect in Data tab</span>
+                        <span>Inspect in Details tab</span>
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </div>
@@ -794,7 +794,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               onClick={() => onNavigateToData()}
               className="inline-flex items-center gap-1 font-medium text-[#172B45] hover:text-[#2568B2]"
             >
-              <span>Open Data tab</span>
+              <span>Open Details tab</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
