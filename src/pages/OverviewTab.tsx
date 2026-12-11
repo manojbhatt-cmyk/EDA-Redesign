@@ -1,39 +1,48 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowDownRight,
   ArrowRight,
-  ArrowUpRight,
-  CheckCircle2,
+  ArrowUpDown,
+  Calendar,
   ChevronDown,
-  ChevronUp,
-  MoreHorizontal,
+  ChevronRight,
+  Columns3,
+  Database,
+  MessageSquare,
   RefreshCw,
   RotateCcw,
+  Search,
   ShieldAlert,
   SlidersHorizontal,
   Sparkles,
+  X,
 } from 'lucide-react';
 import {
-  BASE_KPIS,
   BASE_TREND_WEEKLY,
-  CALCULATION_TRANSPARENCY,
   DATA_QUALITY_ISSUES,
+  DATASET_COLUMNS,
   FILTER_OPTIONS,
   KEY_FINDINGS,
   RATE_BY_CATEGORY,
+  TIME_COLUMNS,
   WORKSPACE_META,
 } from '../data/hotelWorkspaceData';
-import type { KeyFinding } from '../types/workspace';
-import { SeverityBadge } from '../components/ui/Badges';
+import type { DatasetColumn, SemanticType } from '../types/workspace';
+import {
+  ColumnStatusBadge,
+  SemanticTypeBadge,
+  SeverityBadge,
+} from '../components/ui/Badges';
 import { Tooltip } from '../components/ui/Tooltip';
-import { ModalDialog } from '../components/ui/ModalDialog';
-import { Sparkline } from '../components/charts/Sparkline';
+import { SideDrawer } from '../components/ui/SideDrawer';
 import { ReservationTrendsChart } from '../components/charts/ReservationTrendsChart';
 import { RateByCategoryChart } from '../components/charts/RateByCategoryChart';
+import { NightsDistributionChart } from '../components/charts/NightsDistributionChart';
 
 interface OverviewTabProps {
+  activePanel: 'none' | 'insights' | 'chat';
+  onToggleInsights: () => void;
+  onToggleChat: (question?: string) => void;
   onNavigateToData: (issueId?: string) => void;
-  onAskAi: (question?: string) => void;
   onShowToast: (message: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
@@ -53,19 +62,29 @@ const STATUS_SCALE: Record<string, number> = {
 };
 
 export const OverviewTab: React.FC<OverviewTabProps> = ({
+  activePanel,
+  onToggleInsights,
+  onToggleChat,
   onNavigateToData,
-  onAskAi,
   onShowToast,
 }) => {
+  // Global Dataset Filters
   const [dateRange, setDateRange] = useState(FILTER_OPTIONS.dateRanges[0]);
-  const [granularity, setGranularity] = useState(FILTER_OPTIONS.granularities[0]);
+  const [timeRef, setTimeRef] = useState(TIME_COLUMNS[0].name);
   const [hotelChain, setHotelChain] = useState(FILTER_OPTIONS.hotelChains[0]);
   const [resStatus, setResStatus] = useState(FILTER_OPTIONS.statuses[0]);
-  const [showAllFindings, setShowAllFindings] = useState(false);
-  const [calcExpanded, setCalcExpanded] = useState(false);
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [selectedFinding, setSelectedFinding] = useState<KeyFinding | null>(null);
+
+  // Data Quality inline expansion
+  const [expandedIssueId, setExpandedIssueId] = useState<string | null>(null);
+
+  // Variable / Column Profiling table state
+  const [colSearch, setColSearch] = useState('');
+  const [semanticFilter, setSemanticFilter] = useState('All');
+  const [qualityFilter, setQualityFilter] = useState('All');
+  const [sortCompleteness, setSortCompleteness] = useState<'none' | 'asc' | 'desc'>('none');
+  const [showAllCols, setShowAllCols] = useState(false);
+  const [selectedColumn, setSelectedColumn] = useState<DatasetColumn | null>(null);
 
   const scaleFactor = useMemo(() => {
     const chainFactor = CHAIN_SCALE[hotelChain] ?? 1;
@@ -75,33 +94,11 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     return chainFactor * statusFactor * rangeFactor;
   }, [hotelChain, resStatus, dateRange]);
 
-  const filteredKpis = useMemo(() => {
-    if (scaleFactor === 1) return BASE_KPIS;
-    const totalCount = Math.round(WORKSPACE_META.recordCount * scaleFactor);
-    const formattedTotal =
-      totalCount >= 1000 ? `${(totalCount / 1000).toFixed(1)}K` : totalCount.toLocaleString();
-    const rateAdjust = hotelChain === 'Taj Hotels' ? 1.18 : hotelChain === 'Ginger' ? 0.54 : 1;
-    const avgRate = Math.round(36315 * rateAdjust);
-    const cancelRate =
-      resStatus === 'Cancelled' ? '100.0%' : resStatus === 'Confirmed' ? '0.0%' : '15.2%';
-
-    return BASE_KPIS.map((kpi) => {
-      if (kpi.id === 'total_reservations') {
-        return {
-          ...kpi,
-          value: formattedTotal,
-          comparison: `${totalCount.toLocaleString()} filtered records`,
-        };
-      }
-      if (kpi.id === 'avg_reservation_rate') {
-        return { ...kpi, value: avgRate.toLocaleString() };
-      }
-      if (kpi.id === 'cancellation_rate') {
-        return { ...kpi, value: cancelRate };
-      }
-      return kpi;
-    });
-  }, [scaleFactor, hotelChain, resStatus]);
+  const filteredRecordCount = Math.round(WORKSPACE_META.recordCount * scaleFactor);
+  const formattedRecords =
+    filteredRecordCount >= 1000
+      ? `${(filteredRecordCount / 1000).toFixed(1)}K`
+      : filteredRecordCount.toLocaleString();
 
   const filteredTrends = useMemo(() => {
     let base = BASE_TREND_WEEKLY;
@@ -110,29 +107,12 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     } else if (dateRange === 'Jan 2026 – Apr 2026') {
       base = BASE_TREND_WEEKLY.slice(12);
     }
-
-    if (granularity === 'Monthly') {
-      const buckets: Record<string, { reservations: number; totalRateM: number }> = {};
-      base.forEach((pt) => {
-        const parts = pt.label.split(' ');
-        const monthKey = `${parts[0]} ${parts[2]}`;
-        if (!buckets[monthKey]) buckets[monthKey] = { reservations: 0, totalRateM: 0 };
-        buckets[monthKey].reservations += Math.max(1, Math.round(pt.reservations * scaleFactor));
-        buckets[monthKey].totalRateM += Number((pt.totalRateM * scaleFactor).toFixed(1));
-      });
-      return Object.entries(buckets).map(([label, vals]) => ({
-        label,
-        reservations: vals.reservations,
-        totalRateM: vals.totalRateM,
-      }));
-    }
-
     return base.map((pt) => ({
       ...pt,
       reservations: Math.max(1, Math.round(pt.reservations * scaleFactor)),
       totalRateM: Number((pt.totalRateM * scaleFactor).toFixed(1)),
     }));
-  }, [dateRange, granularity, scaleFactor]);
+  }, [dateRange, scaleFactor]);
 
   const filteredCategories = useMemo(
     () =>
@@ -143,136 +123,175 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     [scaleFactor]
   );
 
-  const visibleFindings = showAllFindings ? KEY_FINDINGS : KEY_FINDINGS.slice(0, 3);
-  const topIssues = DATA_QUALITY_ISSUES.slice(0, 3);
+  const filteredColumns = useMemo(() => {
+    let cols = [...DATASET_COLUMNS];
+
+    if (colSearch.trim()) {
+      const q = colSearch.toLowerCase();
+      cols = cols.filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          c.businessName.toLowerCase().includes(q) ||
+          c.description.toLowerCase().includes(q)
+      );
+    }
+    if (semanticFilter !== 'All') {
+      cols = cols.filter((c) => c.semanticType === (semanticFilter as SemanticType));
+    }
+    if (qualityFilter !== 'All') {
+      if (qualityFilter === 'Has Issues') cols = cols.filter((c) => c.issueIds.length > 0);
+      else if (qualityFilter === 'Healthy') cols = cols.filter((c) => c.status === 'healthy');
+      else if (qualityFilter === 'Protected') cols = cols.filter((c) => c.protected);
+    }
+
+    if (sortCompleteness === 'asc') {
+      cols.sort((a, b) => a.completeness - b.completeness);
+    } else if (sortCompleteness === 'desc') {
+      cols.sort((a, b) => b.completeness - a.completeness);
+    }
+
+    return cols;
+  }, [colSearch, semanticFilter, qualityFilter, sortCompleteness]);
+
+  const displayedColumns =
+    showAllCols || colSearch || semanticFilter !== 'All' || qualityFilter !== 'All'
+      ? filteredColumns
+      : filteredColumns.slice(0, 8);
+
+  const hasActiveFilter =
+    dateRange !== FILTER_OPTIONS.dateRanges[0] ||
+    timeRef !== TIME_COLUMNS[0].name ||
+    hotelChain !== FILTER_OPTIONS.hotelChains[0] ||
+    resStatus !== FILTER_OPTIONS.statuses[0];
+
+  const resetFilters = () => {
+    setDateRange(FILTER_OPTIONS.dateRanges[0]);
+    setTimeRef(TIME_COLUMNS[0].name);
+    setHotelChain(FILTER_OPTIONS.hotelChains[0]);
+    setResStatus(FILTER_OPTIONS.statuses[0]);
+  };
 
   const handleRefresh = () => {
     setIsRefreshing(true);
     setTimeout(() => {
       setIsRefreshing(false);
-      onShowToast('Analysis refreshed using latest profiled dataset.', 'success');
+      onShowToast('Dataset profiling refreshed.', 'success');
     }, 450);
   };
 
-  const resetFilters = () => {
-    setDateRange(FILTER_OPTIONS.dateRanges[0]);
-    setGranularity(FILTER_OPTIONS.granularities[0]);
-    setHotelChain(FILTER_OPTIONS.hotelChains[0]);
-    setResStatus(FILTER_OPTIONS.statuses[0]);
-  };
-
-  const hasActiveFilter =
-    dateRange !== FILTER_OPTIONS.dateRanges[0] ||
-    granularity !== FILTER_OPTIONS.granularities[0] ||
-    hotelChain !== FILTER_OPTIONS.hotelChains[0] ||
-    resStatus !== FILTER_OPTIONS.statuses[0];
+  const priorityIssues = DATA_QUALITY_ISSUES.slice(0, 4);
 
   return (
     <div className="space-y-6">
-      {/* 1. Balanced Executive Header */}
-      <section className="flex flex-col justify-between gap-5 pb-1 lg:flex-row lg:items-end">
-        <div className="min-w-0 space-y-2">
+      {/* A. Dataset Header */}
+      <section className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+        <div className="min-w-0 space-y-1.5">
+          <div className="text-[12px] font-semibold uppercase tracking-wider text-[#2568B2]">
+            {WORKSPACE_META.name}
+          </div>
           <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[#172B45]">
-            {WORKSPACE_META.title}
+            Data Overview
           </h1>
-          <p className="max-w-2xl text-[14px] leading-relaxed text-[#667085]">
-            {WORKSPACE_META.subtitle}
+          <p className="max-w-2xl text-[14px] text-[#667085]">
+            Explore your dataset, understand data quality and inspect the structure of your information.
           </p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-1 text-[13px] text-[#667085]">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-1 text-[13px] text-[#667085]">
             <span>
-              <strong className="font-semibold text-[#172B45]">{WORKSPACE_META.recordCountShort}</strong> records
+              Total records:{' '}
+              <strong className="font-semibold text-[#172B45]">
+                {WORKSPACE_META.recordCount.toLocaleString()}
+              </strong>
             </span>
             <span className="text-[#D0D7E2]" aria-hidden="true">|</span>
             <span>
-              <strong className="font-semibold text-[#172B45]">{WORKSPACE_META.columnCount}</strong> columns
+              Total columns:{' '}
+              <strong className="font-semibold text-[#172B45]">{WORKSPACE_META.columnCount}</strong>
             </span>
             <span className="text-[#D0D7E2]" aria-hidden="true">|</span>
             <span>
-              Coverage: <strong className="font-medium text-[#172B45]">{WORKSPACE_META.dateCoverage}</strong>
+              Source: <strong className="font-medium text-[#172B45]">{WORKSPACE_META.sourceType}</strong>
             </span>
             <span className="text-[#D0D7E2]" aria-hidden="true">|</span>
-            <span>Updated {WORKSPACE_META.lastUpdated}</span>
+            <span>Last updated: 9 December 2026</span>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2.5">
+        {/* Dedicated Insights & Chat Panel Controls */}
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={() => onAskAi()}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#2568B2] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#1E5696]"
+            onClick={onToggleInsights}
+            aria-pressed={activePanel === 'insights'}
+            className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-[13px] font-medium transition-colors ${
+              activePanel === 'insights'
+                ? 'border-[#2568B2] bg-[#2568B2] text-white'
+                : 'border-[#E5EAF0] bg-white text-[#172B45] hover:border-[#2568B2]/40 hover:bg-[#EBF3FB]/60 hover:text-[#2568B2]'
+            }`}
           >
-            <Sparkles className="h-4 w-4 text-[#4FC6DF]" aria-hidden="true" />
-            <span>Ask AI</span>
+            <Sparkles
+              className={`h-4 w-4 ${activePanel === 'insights' ? 'text-[#4FC6DF]' : 'text-[#4FC6DF]'}`}
+              aria-hidden="true"
+            />
+            <span>Insights</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
+                activePanel === 'insights'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-[#EBF3FB] text-[#2568B2]'
+              }`}
+            >
+              {KEY_FINDINGS.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onToggleChat()}
+            aria-pressed={activePanel === 'chat'}
+            className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-[13px] font-medium transition-colors ${
+              activePanel === 'chat'
+                ? 'border-[#2568B2] bg-[#2568B2] text-white'
+                : 'border-[#E5EAF0] bg-white text-[#172B45] hover:border-[#2568B2]/40 hover:bg-[#EBF3FB]/60 hover:text-[#2568B2]'
+            }`}
+          >
+            <MessageSquare className="h-4 w-4" aria-hidden="true" />
+            <span>Chat</span>
           </button>
 
           <button
             type="button"
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#E5EAF0] bg-white px-3.5 py-2 text-[13px] font-medium text-[#172B45] transition-colors hover:bg-[#F5F7FA] disabled:opacity-60"
+            aria-label="Refresh dataset analysis"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3.5 py-2 text-[13px] font-medium text-[#172B45] transition-colors hover:bg-[#F5F7FA] disabled:opacity-60"
           >
             <RefreshCw
               className={`h-4 w-4 text-[#667085] ${isRefreshing ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
-            <span>Refresh</span>
+            <span className="hidden sm:inline">Refresh</span>
           </button>
-
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setMoreMenuOpen((v) => !v)}
-              aria-label="More workspace options"
-              aria-expanded={moreMenuOpen}
-              className="rounded-lg border border-[#E5EAF0] bg-white p-2 text-[#667085] transition-colors hover:bg-[#F5F7FA] hover:text-[#172B45]"
-            >
-              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-            </button>
-            {moreMenuOpen && (
-              <div className="absolute right-0 top-full z-20 mt-1.5 w-52 rounded-lg border border-[#E5EAF0] bg-white p-1.5 shadow-lg">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMoreMenuOpen(false);
-                    onNavigateToData();
-                  }}
-                  className="block w-full rounded-md px-3 py-2 text-left text-[13px] text-[#172B45] hover:bg-[#F5F7FA]"
-                >
-                  Inspect all 32 columns
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMoreMenuOpen(false);
-                    setCalcExpanded(true);
-                  }}
-                  className="block w-full rounded-md px-3 py-2 text-left text-[13px] text-[#172B45] hover:bg-[#F5F7FA]"
-                >
-                  View metric formulas
-                </button>
-              </div>
-            )}
-          </div>
         </div>
       </section>
 
-      {/* 2. Clean Filter Bar (Grid-aligned, zero crowding) */}
+      {/* B. Dataset Filters */}
       <section
-        aria-label="Analysis filters"
+        aria-label="Dataset filters"
         className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E5EAF0] bg-white px-4 py-3"
       >
         <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:gap-4">
           <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#667085]">
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            <span>Filters</span>
+            <span>Dataset:</span>
+            <span className="font-semibold text-[#172B45]">{WORKSPACE_META.name}</span>
           </div>
 
           <label className="flex items-center justify-between gap-2 text-[13px] text-[#667085] lg:justify-start">
-            <span className="shrink-0">Date range</span>
+            <span className="shrink-0">Period</span>
             <select
               value={dateRange}
               onChange={(e) => setDateRange(e.target.value)}
-              className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-[13px] font-medium text-[#172B45] focus:border-[#2568B2]"
+              className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-[13px] font-medium text-[#172B45]"
             >
               {FILTER_OPTIONS.dateRanges.map((opt) => (
                 <option key={opt} value={opt}>
@@ -283,15 +302,15 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </label>
 
           <label className="flex items-center justify-between gap-2 text-[13px] text-[#667085] lg:justify-start">
-            <span className="shrink-0">Granularity</span>
+            <span className="shrink-0">Time reference</span>
             <select
-              value={granularity}
-              onChange={(e) => setGranularity(e.target.value)}
-              className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-[13px] font-medium text-[#172B45] focus:border-[#2568B2]"
+              value={timeRef}
+              onChange={(e) => setTimeRef(e.target.value)}
+              className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-[13px] font-medium text-[#172B45]"
             >
-              {FILTER_OPTIONS.granularities.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
+              {TIME_COLUMNS.map((tc) => (
+                <option key={tc.name} value={tc.name}>
+                  {tc.label}
                 </option>
               ))}
             </select>
@@ -302,7 +321,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             <select
               value={hotelChain}
               onChange={(e) => setHotelChain(e.target.value)}
-              className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-[13px] font-medium text-[#172B45] focus:border-[#2568B2]"
+              className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-[13px] font-medium text-[#172B45]"
             >
               {FILTER_OPTIONS.hotelChains.map((opt) => (
                 <option key={opt} value={opt}>
@@ -317,7 +336,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             <select
               value={resStatus}
               onChange={(e) => setResStatus(e.target.value)}
-              className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-[13px] font-medium text-[#172B45] focus:border-[#2568B2]"
+              className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-[13px] font-medium text-[#172B45]"
             >
               {FILTER_OPTIONS.statuses.map((opt) => (
                 <option key={opt} value={opt}>
@@ -332,379 +351,527 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           <button
             type="button"
             onClick={resetFilters}
-            className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#2568B2] hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-[#2568B2] hover:underline"
           >
-            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Reset</span>
           </button>
         )}
       </section>
 
-      {/* 3. KPI Cards (4 cards in 1 horizontal row, clean spacing) */}
+      {/* C. Dataset KPI Section (4 cards in 1 horizontal row) */}
       <section
-        aria-label="Key performance indicators"
+        aria-label="Dataset summary KPIs"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        {filteredKpis.map((kpi) => (
-          <div
-            key={kpi.id}
-            className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5 transition-shadow duration-150 hover:shadow-sm"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-medium text-[#667085]">{kpi.label}</span>
-              <Tooltip
-                text={kpi.note ? `${kpi.tooltip} (${kpi.note})` : kpi.tooltip}
-                label={`Explain ${kpi.label}`}
-              />
-            </div>
-
-            <div className="mt-3 flex items-end justify-between gap-3">
-              <div className="text-[28px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
-                {kpi.value}
-              </div>
-              <Sparkline
-                values={kpi.sparkline}
-                color={kpi.id === 'avg_reservation_rate' ? '#4FC6DF' : '#2568B2'}
-              />
-            </div>
-
-            <div className="mt-3.5 border-t border-[#F2F4F7] pt-2.5 text-[13px]">
-              {kpi.comparison && (
-                <span
-                  className={`inline-flex items-center gap-1 font-medium ${
-                    kpi.trendDirection === 'neutral'
-                      ? 'text-[#667085]'
-                      : kpi.positiveIsGood
-                        ? 'text-[#027A48]'
-                        : 'text-[#B42318]'
-                  }`}
-                >
-                  {kpi.trendDirection === 'up' && (
-                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  )}
-                  {kpi.trendDirection === 'down' && (
-                    <ArrowDownRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{kpi.comparison}</span>
-                </span>
-              )}
-            </div>
+        {/* 1. Total Records */}
+        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
+              <Database className="h-4 w-4 text-[#2568B2]" aria-hidden="true" />
+              Total Records
+            </span>
+            <Tooltip text="Total reservation rows matching the active workspace filters." />
           </div>
-        ))}
+          <div className="mt-3 text-[28px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
+            {formattedRecords}
+          </div>
+          <div className="mt-3 text-[13px] text-[#667085]">
+            {filteredRecordCount.toLocaleString()} rows in {WORKSPACE_META.fileName}
+          </div>
+        </div>
+
+        {/* 2. Total Columns */}
+        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
+              <Columns3 className="h-4 w-4 text-[#4FC6DF]" aria-hidden="true" />
+              Total Columns
+            </span>
+            <Tooltip text="30 profiled columns plus 2 protected PII/ID columns." />
+          </div>
+          <div className="mt-3 text-[28px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
+            {WORKSPACE_META.columnCount}
+          </div>
+          <div className="mt-3 text-[13px] text-[#667085]">
+            30 profiled · 2 protected
+          </div>
+        </div>
+
+        {/* 3. Data Quality */}
+        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
+              <ShieldAlert className="h-4 w-4 text-[#F79009]" aria-hidden="true" />
+              Data Quality
+            </span>
+            <Tooltip text="21 automated quality checks flagged across 8 issue categories." />
+          </div>
+          <div className="mt-3 text-[28px] font-bold leading-none tracking-tight text-[#B54708] tabular-nums">
+            21 issues
+          </div>
+          <div className="mt-3 text-[13px] text-[#667085]">
+            7 serious · 8 moderate · 6 minor
+          </div>
+        </div>
+
+        {/* 4. Date Coverage */}
+        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
+              <Calendar className="h-4 w-4 text-[#2568B2]" aria-hidden="true" />
+              Date Coverage
+            </span>
+            <Tooltip text="Date span covered by the selected time reference column." />
+          </div>
+          <div className="mt-3 text-[22px] font-bold leading-tight tracking-tight text-[#172B45]">
+            {dateRange === 'Last 12 months' ? WORKSPACE_META.dateCoverage : dateRange}
+          </div>
+          <div className="mt-3 text-[13px] text-[#027A48] font-medium">
+            {timeRef} · 100% populated
+          </div>
+        </div>
       </section>
 
-      {/* 4. Analytical Charts (Equal height 12-col split: 7 + 5) */}
-      <section aria-label="Analytical charts" className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-stretch">
-        <div className="xl:col-span-7">
-          <ReservationTrendsChart data={filteredTrends} granularity={granularity} />
-        </div>
-        <div className="xl:col-span-5">
-          <RateByCategoryChart
-            items={filteredCategories}
-            onSelectCategory={(code) =>
-              onAskAi(`Tell me more about rate type group ${code} performance.`)
-            }
-          />
-        </div>
-      </section>
-
-      {/* 5. Key Findings */}
-      <section aria-labelledby="key-findings-heading" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* D. Data Quality Section */}
+      <section aria-labelledby="dq-overview-heading" className="rounded-xl border border-[#E5EAF0] bg-white">
+        <div className="flex flex-col justify-between gap-3 border-b border-[#E5EAF0] px-5 py-4 md:flex-row md:items-center">
           <div>
-            <h2 id="key-findings-heading" className="text-[18px] font-semibold text-[#172B45]">
-              Key Findings
-            </h2>
-            <p className="text-[13px] text-[#667085]">
-              High-priority insights from {WORKSPACE_META.recordCountShort} hotel reservations.
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 id="dq-overview-heading" className="text-[18px] font-semibold text-[#172B45]">
+                Data Quality
+              </h2>
+              <span className="rounded-full bg-[#FFFAEB] px-2.5 py-0.5 text-[12px] font-semibold text-[#B54708]">
+                21 issues detected
+              </span>
+            </div>
+            <p className="mt-0.5 text-[13px] text-[#667085]">
+              Understand the completeness and reliability of your dataset.
             </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowAllFindings((v) => !v)}
-            className="text-[13px] font-medium text-[#2568B2] hover:underline"
-          >
-            {showAllFindings ? 'Show top 3 findings' : `View all findings (${KEY_FINDINGS.length})`}
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {visibleFindings.map((finding) => (
-            <article
-              key={finding.id}
-              className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12px] font-semibold uppercase tracking-wider text-[#2568B2]">
-                    Finding {finding.number}
-                  </span>
-                  <span className="rounded-md bg-[#EBF9FC] px-2.5 py-0.5 text-[12px] font-semibold text-[#0E7490]">
-                    {finding.metricBadge}
-                  </span>
-                </div>
-
-                <h3 className="mt-2.5 text-[16px] font-semibold leading-snug text-[#172B45]">
-                  {finding.title}
-                </h3>
-                <p className="mt-1.5 text-[14px] leading-relaxed text-[#667085]">
-                  {finding.summary}
-                </p>
-
-                {finding.miniBars && (
-                  <div className="mt-4 space-y-2 border-t border-[#F2F4F7] pt-3">
-                    {finding.miniBars.map((bar) => (
-                      <div key={bar.label} className="flex items-center gap-2.5 text-[13px]">
-                        <span className="w-28 shrink-0 truncate text-[#667085]">{bar.label}</span>
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#F2F4F7]">
-                          <div
-                            className="h-full rounded-full bg-[#2568B2]"
-                            style={{ width: `${bar.value}%` }}
-                          />
-                        </div>
-                        <span className="w-12 shrink-0 text-right font-medium text-[#172B45] tabular-nums">
-                          {bar.display}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-4 flex items-center justify-between border-t border-[#E5EAF0] pt-3 text-[13px]">
-                <button
-                  type="button"
-                  onClick={() => setSelectedFinding(finding)}
-                  className="font-medium text-[#172B45] hover:text-[#2568B2]"
-                >
-                  View evidence
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onAskAi(finding.suggestedQuestion)}
-                  className="inline-flex items-center gap-1 font-medium text-[#2568B2] hover:underline"
-                >
-                  <Sparkles className="h-3 w-3 text-[#4FC6DF]" aria-hidden="true" />
-                  <span>Explore further</span>
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {/* 6. Data Health Summary (Clean 3-card priority strip, zero text collision) */}
-      <section aria-labelledby="data-health-heading" className="rounded-xl border border-[#E5EAF0] bg-white p-5">
-        <div className="flex flex-col justify-between gap-3 border-b border-[#E5EAF0] pb-4 md:flex-row md:items-center">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FFFAEB] text-[#B54708]">
-              <ShieldAlert className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 id="data-health-heading" className="text-[17px] font-semibold text-[#172B45]">
-                  Data Health
-                </h2>
-                <span className="rounded-full bg-[#FFFAEB] px-2.5 py-0.5 text-[12px] font-semibold text-[#B54708]">
-                  21 issues detected
-                </span>
-              </div>
-              <p className="mt-0.5 text-[13px] text-[#667085]">
-                Top priority quality checks across your 32 columns.
-              </p>
-            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-[13px]">
             <span className="inline-flex items-center gap-1.5 font-medium text-[#B42318]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#F04438]" />7 serious
+              <span className="h-2.5 w-2.5 rounded-full bg-[#F04438]" />7 Serious
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium text-[#B54708]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#F79009]" />8 moderate
+              <span className="h-2.5 w-2.5 rounded-full bg-[#F79009]" />8 Moderate
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium text-[#475467]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#98A2B3]" />6 minor
+              <span className="h-2.5 w-2.5 rounded-full bg-[#98A2B3]" />6 Minor
             </span>
             <button
               type="button"
               onClick={() => onNavigateToData()}
               className="inline-flex items-center gap-1 font-medium text-[#2568B2] hover:underline"
             >
-              <span>Inspect all in Data</span>
+              <span>Explore all 8 issue groups</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-          {topIssues.map((issue) => (
-            <div
-              key={issue.id}
-              className="flex flex-col justify-between rounded-lg border border-[#E5EAF0] bg-[#F5F7FA]/60 p-4"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <SeverityBadge severity={issue.severity} />
-                  <span className="text-[12px] font-medium text-[#667085]">
-                    {issue.affectedColumns.length} columns
-                  </span>
+        <div className="divide-y divide-[#E5EAF0]">
+          {priorityIssues.map((issue) => {
+            const isExpanded = expandedIssueId === issue.id;
+            return (
+              <div key={issue.id} className="px-5 py-3.5">
+                <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    onClick={() => setExpandedIssueId(isExpanded ? null : issue.id)}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  >
+                    {isExpanded ? (
+                      <ChevronDown className="h-4 w-4 shrink-0 text-[#667085]" aria-hidden="true" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 shrink-0 text-[#667085]" aria-hidden="true" />
+                    )}
+                    <SeverityBadge severity={issue.severity} />
+                    <span className="text-[14px] font-semibold text-[#172B45]">
+                      {issue.title}
+                    </span>
+                    <span className="rounded bg-[#F2F4F7] px-2 py-0.5 text-[12px] font-medium text-[#667085]">
+                      {issue.affectedColumns.length} columns
+                    </span>
+                  </button>
+
+                  <div className="flex items-center gap-3 pl-7 sm:pl-0">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedIssueId(isExpanded ? null : issue.id)}
+                      className="text-[13px] font-medium text-[#2568B2] hover:underline"
+                    >
+                      {isExpanded ? 'Hide details' : 'View details'}
+                    </button>
+                  </div>
                 </div>
-                <h3 className="mt-2.5 text-[14px] font-semibold text-[#172B45]">{issue.title}</h3>
-                <p className="mt-1 text-[13px] leading-relaxed text-[#667085]">{issue.whatIsIt}</p>
-              </div>
-              <div className="mt-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => onNavigateToData(issue.id)}
-                  className="inline-flex items-center gap-1 text-[13px] font-medium text-[#2568B2] hover:underline"
-                >
-                  <span>View details</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
 
-      {/* 7. Explore Your Data (Suggested Questions) */}
-      <section aria-labelledby="explore-data-heading" className="rounded-xl border border-[#E5EAF0] bg-white p-5">
-        <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
-          <div>
-            <h2 id="explore-data-heading" className="text-[15px] font-semibold text-[#172B45]">
-              Explore your data
-            </h2>
-            <p className="text-[13px] text-[#667085]">
-              Click a question to investigate trends and drivers with TransorgIQ AI.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {[
-              'Why did reservations decline?',
-              'Which rate type contributes the most?',
-              'What factors are associated with cancellations?',
-            ].map((q) => (
-              <button
-                key={q}
-                type="button"
-                onClick={() => onAskAi(q)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EAF0] bg-[#F5F7FA] px-3.5 py-2 text-[13px] font-medium text-[#172B45] transition-colors hover:border-[#2568B2]/40 hover:bg-[#EBF3FB] hover:text-[#2568B2]"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-[#4FC6DF]" aria-hidden="true" />
-                <span>{q}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
+                {!isExpanded && (
+                  <p className="mt-1 pl-7 text-[13px] text-[#667085]">{issue.whatIsIt}</p>
+                )}
 
-      {/* 8. Calculation Transparency (Expandable) */}
-      <section className="rounded-xl border border-[#E5EAF0] bg-white">
-        <button
-          type="button"
-          onClick={() => setCalcExpanded((v) => !v)}
-          aria-expanded={calcExpanded}
-          className="flex w-full items-center justify-between px-5 py-4 text-left transition-colors hover:bg-[#F5F7FA]/60"
-        >
-          <div>
-            <h2 className="text-[15px] font-semibold text-[#172B45]">
-              How are these metrics calculated?
-            </h2>
-            <p className="text-[13px] text-[#667085]">
-              Inspect formulas, source columns, and verification status for workspace KPIs.
-            </p>
-          </div>
-          {calcExpanded ? (
-            <ChevronUp className="h-4 w-4 shrink-0 text-[#667085]" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="h-4 w-4 shrink-0 text-[#667085]" aria-hidden="true" />
-          )}
-        </button>
-
-        {calcExpanded && (
-          <div className="tiq-table-wrapper border-t border-[#E5EAF0]">
-            <table className="w-full min-w-[640px] border-collapse text-left text-xs">
-              <thead className="bg-[#F5F7FA] text-[#667085]">
-                <tr>
-                  <th scope="col" className="px-5 py-2.5 font-semibold">Metric</th>
-                  <th scope="col" className="px-5 py-2.5 font-semibold">Calculation formula</th>
-                  <th scope="col" className="px-5 py-2.5 font-semibold">Source columns</th>
-                  <th scope="col" className="px-5 py-2.5 font-semibold">Last calculated</th>
-                  <th scope="col" className="px-5 py-2.5 font-semibold">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E5EAF0]">
-                {CALCULATION_TRANSPARENCY.map((row) => (
-                  <tr key={row.metric} className="hover:bg-[#F5F7FA]/50">
-                    <td className="px-5 py-3 font-medium text-[#172B45]">{row.metric}</td>
-                    <td className="px-5 py-3 font-mono text-[11px] text-[#667085]">{row.formula}</td>
-                    <td className="px-5 py-3">
-                      <div className="flex flex-wrap gap-1">
-                        {row.sourceColumns.map((col) => (
-                          <span
-                            key={col}
-                            className="rounded bg-[#F2F4F7] px-1.5 py-0.5 font-mono text-[11px] text-[#344054]"
-                          >
-                            {col}
-                          </span>
-                        ))}
+                {isExpanded && (
+                  <div className="mt-3 grid grid-cols-1 gap-4 rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] p-4 text-[13px] md:grid-cols-2">
+                    <div className="space-y-2">
+                      <div>
+                        <span className="font-semibold text-[#172B45]">What is wrong: </span>
+                        <span className="text-[#667085]">{issue.whatIsIt}</span>
                       </div>
-                    </td>
-                    <td className="px-5 py-3 text-[#667085]">{row.lastCalculated}</td>
-                    <td className="px-5 py-3">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF3] px-2 py-0.5 text-[11px] font-medium text-[#027A48]">
-                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                        {row.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                      <div>
+                        <span className="font-semibold text-[#172B45]">Why it matters: </span>
+                        <span className="text-[#667085]">{issue.whyItMatters}</span>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <div>
+                        <span className="font-semibold text-[#172B45]">Affected columns:</span>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {issue.affectedColumns.map((colName) => (
+                            <button
+                              key={colName}
+                              type="button"
+                              onClick={() => {
+                                const col = DATASET_COLUMNS.find((c) => c.name === colName);
+                                if (col) setSelectedColumn(col);
+                              }}
+                              className="rounded border border-[#D0D7E2] bg-white px-2 py-0.5 font-mono text-[12px] text-[#2568B2] hover:border-[#2568B2]"
+                            >
+                              {colName}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <span className="font-semibold text-[#172B45]">Suggested next steps: </span>
+                        <span className="text-[#667085]">{issue.recommendedAction}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onNavigateToData(issue.id)}
+                        className="inline-flex items-center gap-1 pt-1 text-[13px] font-medium text-[#2568B2] hover:underline"
+                      >
+                        <span>Inspect in Data tab</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </section>
 
-      {/* Evidence Modal */}
-      <ModalDialog
-        open={Boolean(selectedFinding)}
-        onClose={() => setSelectedFinding(null)}
-        title={selectedFinding ? `Finding ${selectedFinding.number}: ${selectedFinding.title}` : ''}
-        description={selectedFinding?.evidenceTitle}
-      >
-        {selectedFinding && (
-          <div className="space-y-4">
-            <p className="text-[13px] leading-relaxed text-[#172B45]">
-              {selectedFinding.evidenceDetails}
+      {/* E. Data Visualizations */}
+      <section aria-label="Data visualizations" className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-stretch">
+          <div className="xl:col-span-7">
+            <ReservationTrendsChart data={filteredTrends} granularity="Weekly" />
+          </div>
+          <div className="xl:col-span-5">
+            <RateByCategoryChart
+              items={filteredCategories}
+              onSelectCategory={(code) =>
+                onToggleChat(`Tell me more about rate type group ${code} performance.`)
+              }
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4">
+          <NightsDistributionChart scaleFactor={scaleFactor} />
+        </div>
+      </section>
+
+      {/* F. Variable / Column Profiling */}
+      <section aria-labelledby="col-profiling-heading" className="rounded-xl border border-[#E5EAF0] bg-white">
+        <div className="flex flex-col justify-between gap-3 border-b border-[#E5EAF0] px-5 py-4 lg:flex-row lg:items-center">
+          <div>
+            <h2 id="col-profiling-heading" className="text-[18px] font-semibold text-[#172B45]">
+              Column Profiling
+            </h2>
+            <p className="mt-0.5 text-[13px] text-[#667085]">
+              Explore the structure, completeness and distribution of your dataset columns.
             </p>
-            <div className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] p-3 text-xs text-[#667085]">
-              Source dataset: <strong className="text-[#172B45]">{WORKSPACE_META.fileName}</strong> (
-              {WORKSPACE_META.recordCount.toLocaleString()} rows, profiled {WORKSPACE_META.lastUpdated}).
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative w-full sm:w-56">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#98A2B3]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={colSearch}
+                onChange={(e) => setColSearch(e.target.value)}
+                placeholder="Search columns..."
+                aria-label="Search columns"
+                className="w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] py-1.5 pl-8 pr-3 text-[13px] text-[#172B45] placeholder:text-[#98A2B3] focus:border-[#2568B2] focus:bg-white"
+              />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setSelectedFinding(null)}
-                className="rounded-lg border border-[#E5EAF0] px-3.5 py-1.5 text-xs font-medium text-[#172B45] hover:bg-[#F5F7FA]"
-              >
-                Close
-              </button>
+
+            <select
+              aria-label="Filter by semantic type"
+              value={semanticFilter}
+              onChange={(e) => setSemanticFilter(e.target.value)}
+              className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-1.5 text-[13px] font-medium text-[#172B45]"
+            >
+              <option value="All">All types</option>
+              <option value="Category">Category</option>
+              <option value="ID">ID</option>
+              <option value="Date">Date</option>
+              <option value="Quantity">Quantity</option>
+              <option value="Other">Other</option>
+            </select>
+
+            <select
+              aria-label="Filter by quality status"
+              value={qualityFilter}
+              onChange={(e) => setQualityFilter(e.target.value)}
+              className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-1.5 text-[13px] font-medium text-[#172B45]"
+            >
+              <option value="All">All statuses</option>
+              <option value="Has Issues">Has issues</option>
+              <option value="Healthy">Healthy</option>
+              <option value="Protected">Protected</option>
+            </select>
+
+            {(colSearch || semanticFilter !== 'All' || qualityFilter !== 'All') && (
               <button
                 type="button"
                 onClick={() => {
-                  const q = selectedFinding.suggestedQuestion;
-                  setSelectedFinding(null);
-                  onAskAi(q);
+                  setColSearch('');
+                  setSemanticFilter('All');
+                  setQualityFilter('All');
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2568B2] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#1E5696]"
+                className="inline-flex items-center gap-1 text-[13px] font-medium text-[#2568B2] hover:underline"
               >
-                <Sparkles className="h-3.5 w-3.5 text-[#4FC6DF]" aria-hidden="true" />
-                Ask AI about this finding
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                Clear
               </button>
+            )}
+          </div>
+        </div>
+
+        <div
+          tabIndex={0}
+          role="region"
+          aria-labelledby="col-profiling-heading"
+          className="tiq-table-wrapper"
+        >
+          <table className="w-full min-w-[840px] border-collapse text-left text-[13px]">
+            <thead className="border-b border-[#E5EAF0] bg-[#F5F7FA] text-[12px] text-[#667085]">
+              <tr>
+                <th scope="col" className="px-5 py-3 font-semibold">Column Name</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Business Description</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Semantic Type</th>
+                <th
+                  scope="col"
+                  aria-sort={
+                    sortCompleteness === 'none'
+                      ? undefined
+                      : sortCompleteness === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                  }
+                  className="p-0 font-semibold"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSortCompleteness((p) =>
+                        p === 'none' ? 'asc' : p === 'asc' ? 'desc' : 'none'
+                      )
+                    }
+                    aria-description="Sortable"
+                    className="flex h-full w-full items-center gap-1 px-4 py-3 text-left font-semibold text-[#667085] hover:text-[#172B45]"
+                  >
+                    <span>Completeness</span>
+                    <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </th>
+                <th scope="col" className="px-4 py-3 font-semibold">Distinct Values</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Distribution</th>
+                <th scope="col" className="px-5 py-3 font-semibold">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E5EAF0]">
+              {displayedColumns.map((col) => (
+                <tr
+                  key={col.name}
+                  onClick={() => setSelectedColumn(col)}
+                  className="cursor-pointer transition-colors hover:bg-[#EBF3FB]/40"
+                >
+                  <td className="px-5 py-3.5">
+                    <div className="font-mono text-[13px] font-semibold text-[#2568B2]">{col.name}</div>
+                    <div className="text-[12px] text-[#667085]">{col.businessName}</div>
+                  </td>
+                  <td className="max-w-[240px] px-4 py-3.5 text-[13px] text-[#667085]">
+                    <span className="line-clamp-2">{col.description}</span>
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <SemanticTypeBadge type={col.semanticType} />
+                  </td>
+                  <td className="px-4 py-3.5 tabular-nums">
+                    <div className="flex items-center gap-2">
+                      <div className="h-1.5 w-14 overflow-hidden rounded-full bg-[#F2F4F7]">
+                        <div
+                          className={`h-full rounded-full ${
+                            col.completeness < 50
+                              ? 'bg-[#F04438]'
+                              : col.completeness < 95
+                                ? 'bg-[#F79009]'
+                                : 'bg-[#2568B2]'
+                          }`}
+                          style={{ width: `${col.completeness}%` }}
+                        />
+                      </div>
+                      <span className="text-[13px] font-medium text-[#172B45]">
+                        {col.completeness}%
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3.5 text-[13px] font-medium text-[#172B45] tabular-nums">
+                    {col.distinctValues.toLocaleString()}
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <div className="flex h-3.5 w-24 items-end gap-0.5" aria-hidden="true">
+                      {col.distribution.slice(0, 4).map((d) => (
+                        <div
+                          key={d.label}
+                          title={`${d.label}: ${d.pct}%`}
+                          className="flex-1 rounded-t-sm bg-[#4FC6DF]"
+                          style={{ height: `${Math.max(18, d.pct)}%` }}
+                        />
+                      ))}
+                    </div>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <ColumnStatusBadge status={col.status} />
+                  </td>
+                </tr>
+              ))}
+              {displayedColumns.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-5 py-8 text-center text-[13px] text-[#667085]">
+                    No columns match your search or filters.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5EAF0] px-5 py-3 text-[13px]">
+          <span className="text-[#667085]">
+            Showing {displayedColumns.length} of {filteredColumns.length} columns
+          </span>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setShowAllCols((v) => !v)}
+              className="font-medium text-[#2568B2] hover:underline"
+            >
+              {showAllCols ? 'Show top 8 columns' : `View all ${DATASET_COLUMNS.length} columns`}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateToData()}
+              className="inline-flex items-center gap-1 font-medium text-[#172B45] hover:text-[#2568B2]"
+            >
+              <span>Open Data tab</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Column Details Side Drawer */}
+      <SideDrawer
+        open={Boolean(selectedColumn)}
+        onClose={() => setSelectedColumn(null)}
+        title={selectedColumn?.name ?? ''}
+        subtitle={selectedColumn?.businessName}
+      >
+        {selectedColumn && (
+          <div className="space-y-5 text-[13px]">
+            <div className="flex flex-wrap items-center gap-2">
+              <SemanticTypeBadge type={selectedColumn.semanticType} />
+              <ColumnStatusBadge status={selectedColumn.status} />
+              <span className="rounded-md bg-[#F2F4F7] px-2 py-0.5 text-[12px] font-medium text-[#475467]">
+                {selectedColumn.dataType}
+              </span>
+            </div>
+
+            <p className="text-[#667085]">{selectedColumn.description}</p>
+
+            <div className="grid grid-cols-3 gap-3 rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] p-3 text-center">
+              <div>
+                <div className="text-[12px] text-[#667085]">Completeness</div>
+                <div className="mt-0.5 text-[16px] font-semibold text-[#172B45]">
+                  {selectedColumn.completeness}%
+                </div>
+              </div>
+              <div>
+                <div className="text-[12px] text-[#667085]">Missing</div>
+                <div className="mt-0.5 text-[16px] font-semibold text-[#172B45]">
+                  {selectedColumn.missingCount.toLocaleString()}
+                </div>
+              </div>
+              <div>
+                <div className="text-[12px] text-[#667085]">Distinct</div>
+                <div className="mt-0.5 text-[16px] font-semibold text-[#172B45]">
+                  {selectedColumn.distinctValues.toLocaleString()}
+                </div>
+              </div>
+            </div>
+
+            {selectedColumn.nullMeaning && (
+              <div className="rounded-lg border border-[#BCEAF4] bg-[#EBF9FC] px-3 py-2 text-[13px] text-[#0E7490]">
+                Note: {selectedColumn.nullMeaning}
+              </div>
+            )}
+
+            <div>
+              <h3 className="text-[12px] font-semibold uppercase tracking-wider text-[#667085]">
+                Common Values
+              </h3>
+              <div className="mt-2 space-y-2">
+                {selectedColumn.distribution.map((d) => (
+                  <div key={d.label} className="space-y-1 text-[13px]">
+                    <div className="flex justify-between">
+                      <span className="font-medium text-[#172B45]">{d.label}</span>
+                      <span className="text-[#667085] tabular-nums">{d.pct}%</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F2F4F7]">
+                      <div className="h-full rounded-full bg-[#2568B2]" style={{ width: `${d.pct}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h3 className="text-[12px] font-semibold uppercase tracking-wider text-[#667085]">
+                Sample Records
+              </h3>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {selectedColumn.sampleValues.map((val, idx) => (
+                  <span
+                    key={`${val}-${idx}`}
+                    className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1 font-mono text-[12px] text-[#172B45]"
+                  >
+                    {val}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
         )}
-      </ModalDialog>
+      </SideDrawer>
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { INITIAL_ALERTS, WORKSPACE_META } from './data/hotelWorkspaceData';
+import { INITIAL_ALERTS, KEY_FINDINGS, WORKSPACE_META } from './data/hotelWorkspaceData';
 import type { AlertRule, ScheduledReport, WorkspaceTabId } from './types/workspace';
 import { type NavSection, Sidebar } from './components/layout/Sidebar';
 import { WorkspaceHeader } from './components/layout/WorkspaceHeader';
@@ -10,6 +10,7 @@ import { SourceTab } from './pages/SourceTab';
 import { AlertsTab } from './pages/AlertsTab';
 import { ReportsTab } from './pages/ReportsTab';
 import { AiAssistantDrawer } from './components/ai/AiAssistantDrawer';
+import { InsightsPanel } from './components/ai/InsightsPanel';
 import { ModalDialog } from './components/ui/ModalDialog';
 import { ToastContainer, type ToastItem } from './components/ui/Toast';
 
@@ -25,7 +26,7 @@ export function App() {
   const [alerts, setAlerts] = useState<AlertRule[]>(INITIAL_ALERTS);
   const [schedules, setSchedules] = useState<ScheduledReport[]>([]);
 
-  const [aiOpen, setAiOpen] = useState(false);
+  const [activePanel, setActivePanel] = useState<'none' | 'insights' | 'chat'>('none');
   const [aiQuestion, setAiQuestion] = useState<string | null>(null);
 
   const [usageModalOpen, setUsageModalOpen] = useState(false);
@@ -45,9 +46,17 @@ export function App() {
     setActiveTab('data');
   };
 
-  const handleAskAi = (question?: string) => {
-    if (question) setAiQuestion(question);
-    setAiOpen(true);
+  const handleToggleInsights = () => {
+    setActivePanel((prev) => (prev === 'insights' ? 'none' : 'insights'));
+  };
+
+  const handleToggleChat = (question?: string) => {
+    if (question) {
+      setAiQuestion(question);
+      setActivePanel('chat');
+      return;
+    }
+    setActivePanel((prev) => (prev === 'chat' ? 'none' : 'chat'));
   };
 
   const attentionCount = alerts.filter((a) => a.status === 'needs_attention').length;
@@ -79,23 +88,28 @@ export function App() {
             <WorkspaceTabs
               activeTab={activeTab}
               onSelectTab={(tab) => setActiveTab(tab)}
-              onOpenAiDrawer={() => handleAskAi()}
+              activePanel={activePanel}
+              onToggleInsights={handleToggleInsights}
+              onToggleChat={() => handleToggleChat()}
               issueCount={21}
               alertAttentionCount={attentionCount}
+              insightsCount={KEY_FINDINGS.length}
             />
 
             <main
               role="tabpanel"
               aria-labelledby={`tab-${activeTab}`}
               className={`w-full flex-1 px-6 py-6 transition-[padding] duration-200 lg:px-12 ${
-                aiOpen ? 'sm:pr-[396px]' : ''
+                activePanel !== 'none' ? 'sm:pr-[416px]' : ''
               }`}
             >
               <div className="w-full max-w-[1440px]">
                 {activeTab === 'overview' && (
                   <OverviewTab
+                    activePanel={activePanel}
+                    onToggleInsights={handleToggleInsights}
+                    onToggleChat={handleToggleChat}
                     onNavigateToData={handleNavigateToData}
-                    onAskAi={handleAskAi}
                     onShowToast={showToast}
                   />
                 )}
@@ -152,9 +166,19 @@ export function App() {
         )}
       </div>
 
+      <InsightsPanel
+        open={activePanel === 'insights'}
+        onClose={() => setActivePanel('none')}
+        onExploreInChat={(q) => handleToggleChat(q)}
+        onInspectDataQuality={() => {
+          setActivePanel('none');
+          handleNavigateToData();
+        }}
+      />
+
       <AiAssistantDrawer
-        open={aiOpen}
-        onClose={() => setAiOpen(false)}
+        open={activePanel === 'chat'}
+        onClose={() => setActivePanel('none')}
         activeTab={activeTab}
         initialQuestion={aiQuestion}
         onClearInitialQuestion={() => setAiQuestion(null)}

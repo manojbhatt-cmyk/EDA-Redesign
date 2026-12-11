@@ -4,6 +4,7 @@ import {
   Database,
   FileBarChart2,
   LayoutDashboard,
+  MessageSquare,
   Sliders,
   Sparkles,
 } from 'lucide-react';
@@ -12,9 +13,12 @@ import type { WorkspaceTabId } from '../../types/workspace';
 interface WorkspaceTabsProps {
   activeTab: WorkspaceTabId;
   onSelectTab: (tab: WorkspaceTabId) => void;
-  onOpenAiDrawer: () => void;
+  activePanel: 'none' | 'insights' | 'chat';
+  onToggleInsights: () => void;
+  onToggleChat: () => void;
   issueCount?: number;
   alertAttentionCount?: number;
+  insightsCount?: number;
 }
 
 const TABS: {
@@ -32,9 +36,12 @@ const TABS: {
 export const WorkspaceTabs: React.FC<WorkspaceTabsProps> = ({
   activeTab,
   onSelectTab,
-  onOpenAiDrawer,
+  activePanel,
+  onToggleInsights,
+  onToggleChat,
   issueCount,
   alertAttentionCount,
+  insightsCount = 4,
 }) => {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const idx = TABS.findIndex((t) => t.id === activeTab);
@@ -106,16 +113,39 @@ export const WorkspaceTabs: React.FC<WorkspaceTabsProps> = ({
           })}
         </div>
 
-        {/* Contextual AI Entry Point */}
-        <button
-          type="button"
-          onClick={onOpenAiDrawer}
-          className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-[#E5EAF0] bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#172B45] transition-colors hover:border-[#2568B2]/40 hover:bg-[#EBF3FB]/60 hover:text-[#2568B2]"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-[#4FC6DF]" aria-hidden="true" />
-          <span className="hidden sm:inline">Ask about this page</span>
-          <span className="sm:hidden">Ask AI</span>
-        </button>
+        {/* Separate Insights & Chat Entry Points */}
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleInsights}
+            aria-pressed={activePanel === 'insights'}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium transition-colors ${
+              activePanel === 'insights'
+                ? 'border-[#2568B2] bg-[#EBF3FB] text-[#2568B2]'
+                : 'border-[#E5EAF0] bg-white text-[#172B45] hover:border-[#2568B2]/40 hover:bg-[#EBF3FB]/60 hover:text-[#2568B2]'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[#4FC6DF]" aria-hidden="true" />
+            <span className="hidden sm:inline">Insights</span>
+            <span className="rounded-full bg-[#EBF3FB] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[#2568B2]">
+              {insightsCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleChat}
+            aria-pressed={activePanel === 'chat'}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium transition-colors ${
+              activePanel === 'chat'
+                ? 'border-[#2568B2] bg-[#EBF3FB] text-[#2568B2]'
+                : 'border-[#E5EAF0] bg-white text-[#172B45] hover:border-[#2568B2]/40 hover:bg-[#EBF3FB]/60 hover:text-[#2568B2]'
+            }`}
+          >
+            <MessageSquare className="h-3.5 w-3.5 text-[#2568B2]" aria-hidden="true" />
+            <span className="hidden sm:inline">Chat</span>
+          </button>
+        </div>
       </div>
     </div>
   );

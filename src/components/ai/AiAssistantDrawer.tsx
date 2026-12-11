@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Send, Sparkles, X } from 'lucide-react';
+import { MessageSquare, RotateCcw, Send, X } from 'lucide-react';
 import type { WorkspaceTabId } from '../../types/workspace';
 
 interface AiMessage {
@@ -21,12 +21,13 @@ const TAB_CONTEXT: Record<
   { label: string; description: string; suggestions: string[] }
 > = {
   overview: {
-    label: 'Overview',
-    description: 'Ask about reservation trends, rate drivers, and key KPIs.',
+    label: 'Data Overview',
+    description: 'Ask questions about your dataset in natural language.',
     suggestions: [
-      'Explain why reservations dropped in November.',
-      'Which rate type contributes the most?',
-      'What factors are associated with cancellations?',
+      'Why did reservations decline in November?',
+      'Which hotel category has the highest reservation rate?',
+      'Which columns have missing values?',
+      'What is the relationship between nights stayed and reservation rate?',
     ],
   },
   data: {
@@ -160,28 +161,47 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
   return (
     <aside
       aria-label="TransorgIQ Contextual AI Assistant"
-      className="fixed bottom-0 right-0 top-14 z-30 flex w-full flex-col border-l border-[#E5EAF0] bg-white shadow-xl sm:w-[380px]"
+      className="fixed bottom-0 right-0 top-14 z-40 flex w-full flex-col border-l border-[#D0D7E2] bg-white shadow-[-12px_0_32px_-8px_rgba(23,43,69,0.14)] sm:w-[390px]"
     >
-      {/* Compact Header */}
-      <div className="flex items-start justify-between gap-3 border-b border-[#E5EAF0] px-4 py-3.5">
+      {/* Compact Header with distinct surface */}
+      <div className="flex items-start justify-between gap-3 border-b border-[#E5EAF0] border-t-2 border-t-[#2568B2] bg-[#F8FAFC] px-5 py-4">
         <div>
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="h-4 w-4 text-[#4FC6DF]" aria-hidden="true" />
-            <h2 className="text-[14px] font-semibold text-[#172B45]">Ask TransorgIQ</h2>
-            <span className="rounded bg-[#EBF3FB] px-1.5 py-0.5 text-[10px] font-semibold text-[#2568B2]">
+          <div className="flex items-center gap-2">
+            <MessageSquare className="h-4 w-4 text-[#2568B2]" aria-hidden="true" />
+            <h2 className="text-[16px] font-semibold text-[#172B45]">Ask your data</h2>
+            <span className="rounded bg-[#EBF3FB] px-1.5 py-0.5 text-[11px] font-semibold text-[#2568B2]">
               {ctx.label}
             </span>
           </div>
-          <p className="mt-0.5 text-[11px] text-[#667085]">{ctx.description}</p>
+          <p className="mt-0.5 text-[12px] text-[#667085]">{ctx.description}</p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close AI assistant"
-          className="rounded-md p-1 text-[#667085] hover:bg-[#F5F7FA] hover:text-[#172B45]"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() =>
+              setMessages([
+                {
+                  id: 'welcome-reset',
+                  role: 'assistant',
+                  text: 'Started a new conversation for EDA Testing (471.7K rows). What would you like to explore?',
+                },
+              ])
+            }
+            title="New conversation"
+            aria-label="Start new conversation"
+            className="rounded-md p-1.5 text-[#667085] hover:bg-[#F5F7FA] hover:text-[#172B45]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close chat panel"
+            className="rounded-md p-1.5 text-[#667085] hover:bg-[#F5F7FA] hover:text-[#172B45]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       {/* Conversation Area */}
