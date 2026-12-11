@@ -185,34 +185,37 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     <div className="space-y-6">
       {/* A. Dataset Header */}
       <section className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-        <div className="min-w-0 space-y-1.5">
+        <div className="min-w-0">
           <div className="text-[12px] font-semibold uppercase tracking-wider text-[#2568B2]">
             {WORKSPACE_META.name}
           </div>
-          <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[#172B45]">
+          <h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight text-[#172B45]">
             Data Overview
           </h1>
-          <p className="max-w-2xl text-[14px] text-[#667085]">
+          <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-[#667085]">
             Explore your dataset, understand data quality and inspect the structure of your information.
           </p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-1 text-[13px] text-[#667085]">
-            <span>
-              Total records:{' '}
-              <strong className="font-semibold text-[#172B45]">
+          <div className="mt-3.5 flex flex-wrap items-center gap-2.5 text-[13px]">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
+              <span>Records:</span>
+              <strong className="font-semibold text-[#172B45] tabular-nums">
                 {WORKSPACE_META.recordCount.toLocaleString()}
               </strong>
             </span>
-            <span className="text-[#D0D7E2]" aria-hidden="true">|</span>
-            <span>
-              Total columns:{' '}
-              <strong className="font-semibold text-[#172B45]">{WORKSPACE_META.columnCount}</strong>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
+              <span>Columns:</span>
+              <strong className="font-semibold text-[#172B45] tabular-nums">
+                {WORKSPACE_META.columnCount}
+              </strong>
             </span>
-            <span className="text-[#D0D7E2]" aria-hidden="true">|</span>
-            <span>
-              Source: <strong className="font-medium text-[#172B45]">{WORKSPACE_META.sourceType}</strong>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
+              <span>Source:</span>
+              <strong className="font-semibold text-[#172B45]">{WORKSPACE_META.sourceType}</strong>
             </span>
-            <span className="text-[#D0D7E2]" aria-hidden="true">|</span>
-            <span>Last updated: 9 December 2026</span>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
+              <span>Updated:</span>
+              <strong className="font-semibold text-[#172B45]">9 Dec 2026</strong>
+            </span>
           </div>
         </div>
 
@@ -277,81 +280,70 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       {/* B. Dataset Filters */}
       <section
         aria-label="Dataset filters"
-        className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E5EAF0] bg-white px-4 py-3"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5EAF0] bg-white px-4 py-2.5"
       >
-        <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:gap-4">
-          <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#667085]">
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            <span>Dataset:</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+          <div className="flex items-center gap-2 border-r border-[#E5EAF0] pr-4 text-[13px]">
+            <SlidersHorizontal className="h-4 w-4 text-[#667085]" aria-hidden="true" />
+            <span className="text-[#667085]">Dataset:</span>
             <span className="font-semibold text-[#172B45]">{WORKSPACE_META.name}</span>
           </div>
 
-          <label className="flex items-center justify-between gap-2 text-[13px] text-[#667085] lg:justify-start">
-            <span className="shrink-0">Period</span>
-            <select
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value)}
-              className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-[13px] font-medium text-[#172B45]"
-            >
-              {FILTER_OPTIONS.dateRanges.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="flex items-center justify-between gap-2 text-[13px] text-[#667085] lg:justify-start">
-            <span className="shrink-0">Time reference</span>
-            <select
-              value={timeRef}
-              onChange={(e) => setTimeRef(e.target.value)}
-              className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-[13px] font-medium text-[#172B45]"
-            >
-              {TIME_COLUMNS.map((tc) => (
-                <option key={tc.name} value={tc.name}>
-                  {tc.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="flex items-center justify-between gap-2 text-[13px] text-[#667085] lg:justify-start">
-            <span className="shrink-0">Hotel chain</span>
-            <select
-              value={hotelChain}
-              onChange={(e) => setHotelChain(e.target.value)}
-              className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-[13px] font-medium text-[#172B45]"
-            >
-              {FILTER_OPTIONS.hotelChains.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="flex items-center justify-between gap-2 text-[13px] text-[#667085] lg:justify-start">
-            <span className="shrink-0">Status</span>
-            <select
-              value={resStatus}
-              onChange={(e) => setResStatus(e.target.value)}
-              className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-[13px] font-medium text-[#172B45]"
-            >
-              {FILTER_OPTIONS.statuses.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </label>
+          {[
+            {
+              label: 'Period',
+              value: dateRange,
+              onChange: setDateRange,
+              options: FILTER_OPTIONS.dateRanges,
+            },
+            {
+              label: 'Time reference',
+              value: timeRef,
+              onChange: setTimeRef,
+              options: TIME_COLUMNS.map((tc) => tc.name),
+              displayMap: Object.fromEntries(TIME_COLUMNS.map((tc) => [tc.name, tc.label])),
+            },
+            {
+              label: 'Hotel chain',
+              value: hotelChain,
+              onChange: setHotelChain,
+              options: FILTER_OPTIONS.hotelChains,
+            },
+            {
+              label: 'Status',
+              value: resStatus,
+              onChange: setResStatus,
+              options: FILTER_OPTIONS.statuses,
+            },
+          ].map((f) => (
+            <label key={f.label} className="inline-flex items-center gap-2 text-[13px]">
+              <span className="text-[#667085]">{f.label}</span>
+              <span className="relative inline-flex items-center">
+                <select
+                  value={f.value}
+                  onChange={(e) => f.onChange(e.target.value)}
+                  className="appearance-none rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] py-1.5 pl-3 pr-7 text-[13px] font-medium text-[#172B45] transition-colors hover:border-[#D0D7E2] focus:border-[#2568B2] focus:bg-white"
+                >
+                  {f.options.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {f.displayMap ? f.displayMap[opt] : opt}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-[#667085]"
+                  aria-hidden="true"
+                />
+              </span>
+            </label>
+          ))}
         </div>
 
         {hasActiveFilter && (
           <button
             type="button"
             onClick={resetFilters}
-            className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-[#2568B2] hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[13px] font-medium text-[#2568B2] hover:bg-[#EBF3FB]/60"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Reset</span>
@@ -359,7 +351,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         )}
       </section>
 
-      {/* C. Dataset KPI Section (4 cards in 1 horizontal row) */}
+      {/* C. Dataset KPI Section (4 balanced, baseline-aligned cards) */}
       <section
         aria-label="Dataset summary KPIs"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
@@ -368,16 +360,21 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
-              <Database className="h-4 w-4 text-[#2568B2]" aria-hidden="true" />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EBF3FB] text-[#2568B2]">
+                <Database className="h-4 w-4" aria-hidden="true" />
+              </span>
               Total Records
             </span>
             <Tooltip text="Total reservation rows matching the active workspace filters." />
           </div>
-          <div className="mt-3 text-[28px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
-            {formattedRecords}
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className="text-[30px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
+              {formattedRecords}
+            </span>
+            <span className="text-[13px] font-medium text-[#667085]">rows</span>
           </div>
-          <div className="mt-3 text-[13px] text-[#667085]">
-            {filteredRecordCount.toLocaleString()} rows in {WORKSPACE_META.fileName}
+          <div className="mt-4 truncate border-t border-[#F2F4F7] pt-3 text-[13px] text-[#667085]">
+            {WORKSPACE_META.fileName} ({filteredRecordCount.toLocaleString()})
           </div>
         </div>
 
@@ -385,15 +382,20 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
-              <Columns3 className="h-4 w-4 text-[#4FC6DF]" aria-hidden="true" />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EBF9FC] text-[#0E7490]">
+                <Columns3 className="h-4 w-4" aria-hidden="true" />
+              </span>
               Total Columns
             </span>
             <Tooltip text="30 profiled columns plus 2 protected PII/ID columns." />
           </div>
-          <div className="mt-3 text-[28px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
-            {WORKSPACE_META.columnCount}
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className="text-[30px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
+              {WORKSPACE_META.columnCount}
+            </span>
+            <span className="text-[13px] font-medium text-[#667085]">columns</span>
           </div>
-          <div className="mt-3 text-[13px] text-[#667085]">
+          <div className="mt-4 truncate border-t border-[#F2F4F7] pt-3 text-[13px] text-[#667085]">
             30 profiled · 2 protected
           </div>
         </div>
@@ -402,15 +404,20 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
-              <ShieldAlert className="h-4 w-4 text-[#F79009]" aria-hidden="true" />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FFFAEB] text-[#B54708]">
+                <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+              </span>
               Data Quality
             </span>
             <Tooltip text="21 automated quality checks flagged across 8 issue categories." />
           </div>
-          <div className="mt-3 text-[28px] font-bold leading-none tracking-tight text-[#B54708] tabular-nums">
-            21 issues
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className="text-[30px] font-bold leading-none tracking-tight text-[#B54708] tabular-nums">
+              21
+            </span>
+            <span className="text-[13px] font-medium text-[#B54708]">issues</span>
           </div>
-          <div className="mt-3 text-[13px] text-[#667085]">
+          <div className="mt-4 truncate border-t border-[#F2F4F7] pt-3 text-[13px] text-[#667085]">
             7 serious · 8 moderate · 6 minor
           </div>
         </div>
@@ -419,16 +426,21 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
-              <Calendar className="h-4 w-4 text-[#2568B2]" aria-hidden="true" />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ECFDF3] text-[#027A48]">
+                <Calendar className="h-4 w-4" aria-hidden="true" />
+              </span>
               Date Coverage
             </span>
             <Tooltip text="Date span covered by the selected time reference column." />
           </div>
-          <div className="mt-3 text-[22px] font-bold leading-tight tracking-tight text-[#172B45]">
-            {dateRange === 'Last 12 months' ? WORKSPACE_META.dateCoverage : dateRange}
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className="text-[30px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
+              {dateRange === 'Last 12 months' ? '10' : dateRange === 'Jul 2025 – Dec 2025' ? '6' : '4'}
+            </span>
+            <span className="text-[13px] font-medium text-[#667085]">months</span>
           </div>
-          <div className="mt-3 text-[13px] text-[#027A48] font-medium">
-            {timeRef} · 100% populated
+          <div className="mt-4 truncate border-t border-[#F2F4F7] pt-3 text-[13px] font-medium text-[#027A48]">
+            {dateRange === 'Last 12 months' ? WORKSPACE_META.dateCoverage : dateRange} · {timeRef}
           </div>
         </div>
       </section>

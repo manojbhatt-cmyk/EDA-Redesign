@@ -200,20 +200,25 @@ export const DataTab: React.FC<DataTabProps> = ({
       <section className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
           <h1 className="text-[26px] font-semibold tracking-tight text-[#172B45]">Data Explorer</h1>
-          <p className="mt-1 text-[14px] text-[#667085]">
+          <p className="mt-1.5 text-[14px] leading-relaxed text-[#667085]">
             Inspect your dataset structure, preview sample records, and review quality issues.
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-[#667085]">
-            <span>
-              <strong className="font-semibold text-[#172B45]">{WORKSPACE_META.recordCount.toLocaleString()}</strong> rows
+          <div className="mt-3.5 flex flex-wrap items-center gap-2.5 text-[13px]">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
+              <span>Rows:</span>
+              <strong className="font-semibold text-[#172B45] tabular-nums">
+                {WORKSPACE_META.recordCount.toLocaleString()}
+              </strong>
             </span>
-            <span className="text-[#D0D7E2]">|</span>
-            <span>
-              <strong className="font-semibold text-[#172B45]">{WORKSPACE_META.columnCount}</strong> columns
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
+              <span>Columns:</span>
+              <strong className="font-semibold text-[#172B45] tabular-nums">
+                {WORKSPACE_META.columnCount}
+              </strong>
             </span>
-            <span className="text-[#D0D7E2]">|</span>
-            <span>
-              <strong className="font-semibold text-[#172B45]">21</strong> quality checks flagged
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#FEDF89] bg-[#FFFAEB] px-3 py-1 text-[#B54708]">
+              <span>Quality checks flagged:</span>
+              <strong className="font-semibold tabular-nums">21</strong>
             </span>
           </div>
         </div>
