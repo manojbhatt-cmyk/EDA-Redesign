@@ -19,6 +19,7 @@ interface ReportsTabProps {
   schedules: ScheduledReport[];
   onUpdateSchedules: React.Dispatch<React.SetStateAction<ScheduledReport[]>>;
   onShowToast: (message: string, tone?: 'success' | 'info' | 'error') => void;
+  embedded?: boolean;
 }
 
 const REPORT_SCOPES: ScheduledReport['content'][] = [
@@ -32,6 +33,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   schedules,
   onUpdateSchedules,
   onShowToast,
+  embedded = false,
 }) => {
   const [exportScope, setExportScope] = useState<ScheduledReport['content']>('Full report');
   const [downloadingFormat, setDownloadingFormat] = useState<'PDF' | 'Excel' | null>(null);
@@ -106,14 +108,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* A. Page Header */}
+      {/* A. Section / Page Header */}
       <section className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
+        {embedded ? (
+          <h2 className="text-[18px] font-semibold tracking-tight text-[#172B45]">Reports</h2>
+        ) : (
           <h1 className="text-[24px] font-semibold tracking-tight text-[#172B45]">Reports</h1>
-          <p className="mt-1 text-[13px] text-[#667085]">
-            Export your analysis or schedule recurring reports for your team.
-          </p>
-        </div>
+        )}
 
         <button
           type="button"

@@ -31,7 +31,7 @@ const TAB_CONTEXT: Record<
     ],
   },
   data: {
-    label: 'Details',
+    label: 'Data',
     description: 'Ask about missing values, column distributions, and data quality issues.',
     suggestions: [
       'Which columns have the most missing values?',
@@ -48,22 +48,13 @@ const TAB_CONTEXT: Record<
       'What happens when I add new rows?',
     ],
   },
-  alerts: {
-    label: 'Alerts & Monitoring',
-    description: 'Ask about creating monitoring rules or fixing unavailable metrics.',
+  'alerts-reports': {
+    label: 'Alerts & Reports',
+    description: 'Ask about monitoring rules, PDF/Excel exports, or scheduled reports.',
     suggestions: [
       'Help me create an alert for cancelled reservations.',
       'Why does Confirmed Booking Above 500 need attention?',
-      'Which metrics can I monitor right now?',
-    ],
-  },
-  reports: {
-    label: 'Reports',
-    description: 'Ask about PDF/Excel exports or scheduling recurring deliveries.',
-    suggestions: [
       'How can I schedule a weekly reservation report?',
-      'What is included in the Full report export?',
-      'Can I export only the data quality summary?',
     ],
   },
 };

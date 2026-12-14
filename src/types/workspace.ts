@@ -1,4 +1,4 @@
-export type WorkspaceTabId = 'overview' | 'data' | 'source' | 'alerts' | 'reports';
+export type WorkspaceTabId = 'overview' | 'data' | 'source' | 'alerts-reports';
 
 export type SemanticType = 'Category' | 'ID' | 'Date' | 'Quantity' | 'Other';
 

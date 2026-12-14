@@ -1,14 +1,13 @@
 import { useCallback, useState } from 'react';
 import { INITIAL_ALERTS, KEY_FINDINGS, WORKSPACE_META } from './data/hotelWorkspaceData';
-import type { AlertRule, ScheduledReport, WorkspaceTabId } from './types/workspace';
+import type { AlertRule, ScheduledReport, SemanticType, WorkspaceTabId } from './types/workspace';
 import { type NavSection, Sidebar } from './components/layout/Sidebar';
 import { WorkspaceHeader } from './components/layout/WorkspaceHeader';
 import { WorkspaceTabs } from './components/layout/WorkspaceTabs';
 import { OverviewTab } from './pages/OverviewTab';
 import { DataTab } from './pages/DataTab';
 import { SourceTab } from './pages/SourceTab';
-import { AlertsTab } from './pages/AlertsTab';
-import { ReportsTab } from './pages/ReportsTab';
+import { AlertsReportsTab } from './pages/AlertsReportsTab';
 import { AiAssistantDrawer } from './components/ai/AiAssistantDrawer';
 import { InsightsPanel } from './components/ai/InsightsPanel';
 import { ModalDialog } from './components/ui/ModalDialog';
@@ -23,6 +22,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<WorkspaceTabId>('overview');
 
   const [pendingIssueId, setPendingIssueId] = useState<string | null>(null);
+  const [pendingSemanticType, setPendingSemanticType] = useState<SemanticType | null>(null);
   const [alerts, setAlerts] = useState<AlertRule[]>(INITIAL_ALERTS);
   const [schedules, setSchedules] = useState<ScheduledReport[]>([]);
 
@@ -41,8 +41,9 @@ export function App() {
     }, 3600);
   }, []);
 
-  const handleNavigateToData = (issueId?: string) => {
+  const handleNavigateToData = (issueId?: string, semanticType?: SemanticType) => {
     if (issueId) setPendingIssueId(issueId);
+    if (semanticType) setPendingSemanticType(semanticType);
     setActiveTab('data');
   };
 
@@ -117,6 +118,8 @@ export function App() {
                   <DataTab
                     initialIssueId={pendingIssueId}
                     onClearInitialIssue={() => setPendingIssueId(null)}
+                    initialSemanticFilter={pendingSemanticType}
+                    onClearInitialSemanticFilter={() => setPendingSemanticType(null)}
                   />
                 )}
                 {activeTab === 'source' && (
@@ -126,15 +129,10 @@ export function App() {
                     onShowToast={showToast}
                   />
                 )}
-                {activeTab === 'alerts' && (
-                  <AlertsTab
+                {activeTab === 'alerts-reports' && (
+                  <AlertsReportsTab
                     alerts={alerts}
                     onUpdateAlerts={setAlerts}
-                    onShowToast={showToast}
-                  />
-                )}
-                {activeTab === 'reports' && (
-                  <ReportsTab
                     schedules={schedules}
                     onUpdateSchedules={setSchedules}
                     onShowToast={showToast}
@@ -226,7 +224,7 @@ export function App() {
             issues, AI findings, and trend charts.
           </li>
           <li>
-            <strong className="text-[#172B45]">Details:</strong> Detailed quality issue breakdown and
+            <strong className="text-[#172B45]">Data:</strong> Detailed quality issue breakdown and
             searchable 32-column explorer.
           </li>
           <li>
@@ -234,12 +232,8 @@ export function App() {
             classifications, row appends, and supporting documents.
           </li>
           <li>
-            <strong className="text-[#172B45]">Alerts:</strong> Metric threshold monitoring and
-            error recovery.
-          </li>
-          <li>
-            <strong className="text-[#172B45]">Reports:</strong> Instant PDF/Excel exports and
-            scheduled report delivery.
+            <strong className="text-[#172B45]">Alerts &amp; Reports:</strong> Metric threshold
+            monitoring, instant PDF/Excel exports, and scheduled report delivery.
           </li>
         </ul>
       </ModalDialog>

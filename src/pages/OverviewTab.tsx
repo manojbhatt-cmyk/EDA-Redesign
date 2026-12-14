@@ -1,20 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
-  ArrowUpDown,
   Calendar,
   ChevronDown,
   ChevronRight,
   Columns3,
   Database,
+  Lock,
   MessageSquare,
   RefreshCw,
   RotateCcw,
-  Search,
   ShieldAlert,
   SlidersHorizontal,
   Sparkles,
-  X,
 } from 'lucide-react';
 import {
   BASE_TREND_WEEKLY,
@@ -35,6 +33,7 @@ import {
 import { Tooltip } from '../components/ui/Tooltip';
 import { SideDrawer } from '../components/ui/SideDrawer';
 import { ReservationTrendsChart } from '../components/charts/ReservationTrendsChart';
+import { VariableCompositionChart } from '../components/charts/VariableCompositionChart';
 import { RateByCategoryChart } from '../components/charts/RateByCategoryChart';
 import { NightsDistributionChart } from '../components/charts/NightsDistributionChart';
 
@@ -42,7 +41,7 @@ interface OverviewTabProps {
   activePanel: 'none' | 'insights' | 'chat';
   onToggleInsights: () => void;
   onToggleChat: (question?: string) => void;
-  onNavigateToData: (issueId?: string) => void;
+  onNavigateToData: (issueId?: string, semanticType?: SemanticType) => void;
   onShowToast: (message: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
@@ -68,22 +67,13 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   onNavigateToData,
   onShowToast,
 }) => {
-  // Global Dataset Filters
   const [dateRange, setDateRange] = useState(FILTER_OPTIONS.dateRanges[0]);
   const [timeRef, setTimeRef] = useState(TIME_COLUMNS[0].name);
   const [hotelChain, setHotelChain] = useState(FILTER_OPTIONS.hotelChains[0]);
   const [resStatus, setResStatus] = useState(FILTER_OPTIONS.statuses[0]);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Data Quality inline expansion
   const [expandedIssueId, setExpandedIssueId] = useState<string | null>(null);
-
-  // Variable / Column Profiling table state
-  const [colSearch, setColSearch] = useState('');
-  const [semanticFilter, setSemanticFilter] = useState('All');
-  const [qualityFilter, setQualityFilter] = useState('All');
-  const [sortCompleteness, setSortCompleteness] = useState<'none' | 'asc' | 'desc'>('none');
-  const [showAllCols, setShowAllCols] = useState(false);
   const [selectedColumn, setSelectedColumn] = useState<DatasetColumn | null>(null);
 
   const scaleFactor = useMemo(() => {
@@ -123,41 +113,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     [scaleFactor]
   );
 
-  const filteredColumns = useMemo(() => {
-    let cols = [...DATASET_COLUMNS];
-
-    if (colSearch.trim()) {
-      const q = colSearch.toLowerCase();
-      cols = cols.filter(
-        (c) =>
-          c.name.toLowerCase().includes(q) ||
-          c.businessName.toLowerCase().includes(q) ||
-          c.description.toLowerCase().includes(q)
-      );
-    }
-    if (semanticFilter !== 'All') {
-      cols = cols.filter((c) => c.semanticType === (semanticFilter as SemanticType));
-    }
-    if (qualityFilter !== 'All') {
-      if (qualityFilter === 'Has Issues') cols = cols.filter((c) => c.issueIds.length > 0);
-      else if (qualityFilter === 'Healthy') cols = cols.filter((c) => c.status === 'healthy');
-      else if (qualityFilter === 'Protected') cols = cols.filter((c) => c.protected);
-    }
-
-    if (sortCompleteness === 'asc') {
-      cols.sort((a, b) => a.completeness - b.completeness);
-    } else if (sortCompleteness === 'desc') {
-      cols.sort((a, b) => b.completeness - a.completeness);
-    }
-
-    return cols;
-  }, [colSearch, semanticFilter, qualityFilter, sortCompleteness]);
-
-  const displayedColumns =
-    showAllCols || colSearch || semanticFilter !== 'All' || qualityFilter !== 'All'
-      ? filteredColumns
-      : filteredColumns.slice(0, 8);
-
   const hasActiveFilter =
     dateRange !== FILTER_OPTIONS.dateRanges[0] ||
     timeRef !== TIME_COLUMNS[0].name ||
@@ -180,10 +135,11 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   };
 
   const priorityIssues = DATA_QUALITY_ISSUES.slice(0, 4);
+  const topProfileColumns = DATASET_COLUMNS.slice(0, 8);
 
   return (
     <div className="space-y-6">
-      {/* A. Dataset Header */}
+      {/* A. Page Header (No redundant explanatory paragraph) */}
       <section className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div className="min-w-0">
           <div className="text-[12px] font-semibold uppercase tracking-wider text-[#2568B2]">
@@ -192,10 +148,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           <h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight text-[#172B45]">
             Data Overview
           </h1>
-          <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-[#667085]">
-            Explore your dataset, understand data quality and inspect the structure of your information.
-          </p>
-          <div className="mt-3.5 flex flex-wrap items-center gap-2.5 text-[13px]">
+          <div className="mt-3 flex flex-wrap items-center gap-2.5 text-[13px]">
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
               <span>Records:</span>
               <strong className="font-semibold text-[#172B45] tabular-nums">
@@ -203,7 +156,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               </strong>
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
-              <span>Columns:</span>
+              <span>Variables:</span>
               <strong className="font-semibold text-[#172B45] tabular-nums">
                 {WORKSPACE_META.columnCount}
               </strong>
@@ -219,7 +172,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
         </div>
 
-        {/* Dedicated Insights & Chat Panel Controls */}
+        {/* Insights & Chat Controls */}
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           <button
             type="button"
@@ -231,10 +184,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 : 'border-[#E5EAF0] bg-white text-[#172B45] hover:border-[#2568B2]/40 hover:bg-[#EBF3FB]/60 hover:text-[#2568B2]'
             }`}
           >
-            <Sparkles
-              className={`h-4 w-4 ${activePanel === 'insights' ? 'text-[#4FC6DF]' : 'text-[#4FC6DF]'}`}
-              aria-hidden="true"
-            />
+            <Sparkles className="h-4 w-4 text-[#4FC6DF]" aria-hidden="true" />
             <span>Insights</span>
             <span
               className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
@@ -351,12 +301,11 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         )}
       </section>
 
-      {/* C. Dataset KPI Section (4 balanced, baseline-aligned cards) */}
+      {/* C. Dataset Summary Cards (4 KPI cards) */}
       <section
         aria-label="Dataset summary KPIs"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        {/* 1. Total Records */}
         <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
@@ -378,29 +327,27 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
         </div>
 
-        {/* 2. Total Columns */}
         <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EBF9FC] text-[#0E7490]">
                 <Columns3 className="h-4 w-4" aria-hidden="true" />
               </span>
-              Total Columns
+              Total Variables
             </span>
-            <Tooltip text="30 profiled columns plus 2 protected PII/ID columns." />
+            <Tooltip text="30 profiled variables plus 2 protected PII/ID columns." />
           </div>
           <div className="mt-4 flex items-baseline gap-2">
             <span className="text-[30px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
               {WORKSPACE_META.columnCount}
             </span>
-            <span className="text-[13px] font-medium text-[#667085]">columns</span>
+            <span className="text-[13px] font-medium text-[#667085]">variables</span>
           </div>
           <div className="mt-4 truncate border-t border-[#F2F4F7] pt-3 text-[13px] text-[#667085]">
             30 profiled · 2 protected
           </div>
         </div>
 
-        {/* 3. Data Quality */}
         <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
@@ -422,7 +369,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
         </div>
 
-        {/* 4. Date Coverage */}
         <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
@@ -445,21 +391,128 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         </div>
       </section>
 
-      {/* D. Data Quality Section */}
+      {/* D. Data Volume Over Time & Variable Composition (Side by side) */}
+      <section
+        aria-label="Data volume and variable composition"
+        className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-stretch"
+      >
+        <div className="xl:col-span-7">
+          <ReservationTrendsChart data={filteredTrends} granularity="Weekly" />
+        </div>
+        <div className="xl:col-span-5">
+          <VariableCompositionChart
+            onSelectType={(semanticType) => onNavigateToData(undefined, semanticType)}
+          />
+        </div>
+      </section>
+
+      {/* E. Field Profiling (Compact top 8 variables + View all variables ->) */}
+      <section aria-labelledby="field-profiling-heading" className="rounded-xl border border-[#E5EAF0] bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5EAF0] px-5 py-4">
+          <h2 id="field-profiling-heading" className="text-[18px] font-semibold text-[#172B45]">
+            Field Profiling
+          </h2>
+          <button
+            type="button"
+            onClick={() => onNavigateToData()}
+            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#2568B2] hover:underline"
+          >
+            <span>View all variables</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div
+          tabIndex={0}
+          role="region"
+          aria-labelledby="field-profiling-heading"
+          className="tiq-table-wrapper"
+        >
+          <table className="w-full min-w-[720px] border-collapse text-left text-[13px]">
+            <thead className="border-b border-[#E5EAF0] bg-[#F5F7FA] text-[12px] text-[#667085]">
+              <tr>
+                <th scope="col" className="px-5 py-3 font-semibold">Column Name</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Semantic Type</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Completeness</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Distinct Values</th>
+                <th scope="col" className="px-5 py-3 font-semibold">Distribution</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E5EAF0]">
+              {topProfileColumns.map((col) => (
+                <tr
+                  key={col.name}
+                  onClick={() => setSelectedColumn(col)}
+                  className="cursor-pointer transition-colors hover:bg-[#EBF3FB]/40"
+                >
+                  <td className="px-5 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[13px] font-semibold text-[#2568B2]">
+                        {col.name}
+                      </span>
+                      {col.protected && (
+                        <span className="inline-flex items-center gap-1 rounded bg-[#F2F4F7] px-1.5 py-0.5 text-[11px] font-medium text-[#475467]">
+                          <Lock className="h-3 w-3" aria-hidden="true" />
+                          Protected
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[12px] text-[#667085]">{col.businessName}</div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <SemanticTypeBadge type={col.semanticType} />
+                  </td>
+                  <td className="px-4 py-3 tabular-nums">
+                    <div className="flex items-center gap-2">
+                      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-[#F2F4F7]">
+                        <div
+                          className={`h-full rounded-full ${
+                            col.completeness < 50
+                              ? 'bg-[#F04438]'
+                              : col.completeness < 95
+                                ? 'bg-[#F79009]'
+                                : 'bg-[#2568B2]'
+                          }`}
+                          style={{ width: `${col.completeness}%` }}
+                        />
+                      </div>
+                      <span className="text-[13px] font-medium text-[#172B45]">
+                        {col.completeness}%
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-[13px] font-medium text-[#172B45] tabular-nums">
+                    {col.distinctValues.toLocaleString()}
+                  </td>
+                  <td className="px-5 py-3">
+                    <div className="flex h-3.5 w-24 items-end gap-0.5" aria-hidden="true">
+                      {col.distribution.slice(0, 4).map((d) => (
+                        <div
+                          key={d.label}
+                          title={`${d.label}: ${d.pct}%`}
+                          className="flex-1 rounded-t-sm bg-[#4FC6DF]"
+                          style={{ height: `${Math.max(18, d.pct)}%` }}
+                        />
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* F. Data Quality Summary */}
       <section aria-labelledby="dq-overview-heading" className="rounded-xl border border-[#E5EAF0] bg-white">
         <div className="flex flex-col justify-between gap-3 border-b border-[#E5EAF0] px-5 py-4 md:flex-row md:items-center">
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2 id="dq-overview-heading" className="text-[18px] font-semibold text-[#172B45]">
-                Data Quality
-              </h2>
-              <span className="rounded-full bg-[#FFFAEB] px-2.5 py-0.5 text-[12px] font-semibold text-[#B54708]">
-                21 issues detected
-              </span>
-            </div>
-            <p className="mt-0.5 text-[13px] text-[#667085]">
-              Understand the completeness and reliability of your dataset.
-            </p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 id="dq-overview-heading" className="text-[18px] font-semibold text-[#172B45]">
+              Data Quality
+            </h2>
+            <span className="rounded-full bg-[#FFFAEB] px-2.5 py-0.5 text-[12px] font-semibold text-[#B54708]">
+              21 issues detected
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-[13px]">
@@ -564,7 +617,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                         onClick={() => onNavigateToData(issue.id)}
                         className="inline-flex items-center gap-1 pt-1 text-[13px] font-medium text-[#2568B2] hover:underline"
                       >
-                        <span>Inspect in Details tab</span>
+                        <span>Inspect in Data tab</span>
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </div>
@@ -576,228 +629,18 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         </div>
       </section>
 
-      {/* E. Data Visualizations */}
-      <section aria-label="Data visualizations" className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-stretch">
-          <div className="xl:col-span-7">
-            <ReservationTrendsChart data={filteredTrends} granularity="Weekly" />
-          </div>
-          <div className="xl:col-span-5">
-            <RateByCategoryChart
-              items={filteredCategories}
-              onSelectCategory={(code) =>
-                onToggleChat(`Tell me more about rate type group ${code} performance.`)
-              }
-            />
-          </div>
+      {/* G. Supporting Breakdowns (Rate by Category + Nights Distribution) */}
+      <section aria-label="Reservation rate and stay length breakdowns" className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-stretch">
+        <div className="xl:col-span-6">
+          <RateByCategoryChart
+            items={filteredCategories}
+            onSelectCategory={(code) =>
+              onToggleChat(`Tell me more about rate type group ${code} performance.`)
+            }
+          />
         </div>
-
-        <div className="grid grid-cols-1 gap-4">
+        <div className="xl:col-span-6">
           <NightsDistributionChart scaleFactor={scaleFactor} />
-        </div>
-      </section>
-
-      {/* F. Variable / Column Profiling */}
-      <section aria-labelledby="col-profiling-heading" className="rounded-xl border border-[#E5EAF0] bg-white">
-        <div className="flex flex-col justify-between gap-3 border-b border-[#E5EAF0] px-5 py-4 lg:flex-row lg:items-center">
-          <div>
-            <h2 id="col-profiling-heading" className="text-[18px] font-semibold text-[#172B45]">
-              Column Profiling
-            </h2>
-            <p className="mt-0.5 text-[13px] text-[#667085]">
-              Explore the structure, completeness and distribution of your dataset columns.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative w-full sm:w-56">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#98A2B3]"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={colSearch}
-                onChange={(e) => setColSearch(e.target.value)}
-                placeholder="Search columns..."
-                aria-label="Search columns"
-                className="w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] py-1.5 pl-8 pr-3 text-[13px] text-[#172B45] placeholder:text-[#98A2B3] focus:border-[#2568B2] focus:bg-white"
-              />
-            </div>
-
-            <select
-              aria-label="Filter by semantic type"
-              value={semanticFilter}
-              onChange={(e) => setSemanticFilter(e.target.value)}
-              className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-1.5 text-[13px] font-medium text-[#172B45]"
-            >
-              <option value="All">All types</option>
-              <option value="Category">Category</option>
-              <option value="ID">ID</option>
-              <option value="Date">Date</option>
-              <option value="Quantity">Quantity</option>
-              <option value="Other">Other</option>
-            </select>
-
-            <select
-              aria-label="Filter by quality status"
-              value={qualityFilter}
-              onChange={(e) => setQualityFilter(e.target.value)}
-              className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-1.5 text-[13px] font-medium text-[#172B45]"
-            >
-              <option value="All">All statuses</option>
-              <option value="Has Issues">Has issues</option>
-              <option value="Healthy">Healthy</option>
-              <option value="Protected">Protected</option>
-            </select>
-
-            {(colSearch || semanticFilter !== 'All' || qualityFilter !== 'All') && (
-              <button
-                type="button"
-                onClick={() => {
-                  setColSearch('');
-                  setSemanticFilter('All');
-                  setQualityFilter('All');
-                }}
-                className="inline-flex items-center gap-1 text-[13px] font-medium text-[#2568B2] hover:underline"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                Clear
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div
-          tabIndex={0}
-          role="region"
-          aria-labelledby="col-profiling-heading"
-          className="tiq-table-wrapper"
-        >
-          <table className="w-full min-w-[840px] border-collapse text-left text-[13px]">
-            <thead className="border-b border-[#E5EAF0] bg-[#F5F7FA] text-[12px] text-[#667085]">
-              <tr>
-                <th scope="col" className="px-5 py-3 font-semibold">Column Name</th>
-                <th scope="col" className="px-4 py-3 font-semibold">Business Description</th>
-                <th scope="col" className="px-4 py-3 font-semibold">Semantic Type</th>
-                <th
-                  scope="col"
-                  aria-sort={
-                    sortCompleteness === 'none'
-                      ? undefined
-                      : sortCompleteness === 'asc'
-                        ? 'ascending'
-                        : 'descending'
-                  }
-                  className="p-0 font-semibold"
-                >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSortCompleteness((p) =>
-                        p === 'none' ? 'asc' : p === 'asc' ? 'desc' : 'none'
-                      )
-                    }
-                    aria-description="Sortable"
-                    className="flex h-full w-full items-center gap-1 px-4 py-3 text-left font-semibold text-[#667085] hover:text-[#172B45]"
-                  >
-                    <span>Completeness</span>
-                    <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">Distinct Values</th>
-                <th scope="col" className="px-4 py-3 font-semibold">Distribution</th>
-                <th scope="col" className="px-5 py-3 font-semibold">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E5EAF0]">
-              {displayedColumns.map((col) => (
-                <tr
-                  key={col.name}
-                  onClick={() => setSelectedColumn(col)}
-                  className="cursor-pointer transition-colors hover:bg-[#EBF3FB]/40"
-                >
-                  <td className="px-5 py-3.5">
-                    <div className="font-mono text-[13px] font-semibold text-[#2568B2]">{col.name}</div>
-                    <div className="text-[12px] text-[#667085]">{col.businessName}</div>
-                  </td>
-                  <td className="max-w-[240px] px-4 py-3.5 text-[13px] text-[#667085]">
-                    <span className="line-clamp-2">{col.description}</span>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <SemanticTypeBadge type={col.semanticType} />
-                  </td>
-                  <td className="px-4 py-3.5 tabular-nums">
-                    <div className="flex items-center gap-2">
-                      <div className="h-1.5 w-14 overflow-hidden rounded-full bg-[#F2F4F7]">
-                        <div
-                          className={`h-full rounded-full ${
-                            col.completeness < 50
-                              ? 'bg-[#F04438]'
-                              : col.completeness < 95
-                                ? 'bg-[#F79009]'
-                                : 'bg-[#2568B2]'
-                          }`}
-                          style={{ width: `${col.completeness}%` }}
-                        />
-                      </div>
-                      <span className="text-[13px] font-medium text-[#172B45]">
-                        {col.completeness}%
-                      </span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3.5 text-[13px] font-medium text-[#172B45] tabular-nums">
-                    {col.distinctValues.toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <div className="flex h-3.5 w-24 items-end gap-0.5" aria-hidden="true">
-                      {col.distribution.slice(0, 4).map((d) => (
-                        <div
-                          key={d.label}
-                          title={`${d.label}: ${d.pct}%`}
-                          className="flex-1 rounded-t-sm bg-[#4FC6DF]"
-                          style={{ height: `${Math.max(18, d.pct)}%` }}
-                        />
-                      ))}
-                    </div>
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <ColumnStatusBadge status={col.status} />
-                  </td>
-                </tr>
-              ))}
-              {displayedColumns.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-5 py-8 text-center text-[13px] text-[#667085]">
-                    No columns match your search or filters.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5EAF0] px-5 py-3 text-[13px]">
-          <span className="text-[#667085]">
-            Showing {displayedColumns.length} of {filteredColumns.length} columns
-          </span>
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => setShowAllCols((v) => !v)}
-              className="font-medium text-[#2568B2] hover:underline"
-            >
-              {showAllCols ? 'Show top 8 columns' : `View all ${DATASET_COLUMNS.length} columns`}
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateToData()}
-              className="inline-flex items-center gap-1 font-medium text-[#172B45] hover:text-[#2568B2]"
-            >
-              <span>Open Details tab</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
         </div>
       </section>
 

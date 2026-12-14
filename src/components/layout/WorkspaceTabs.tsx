@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Bell,
   Database,
-  FileBarChart2,
   LayoutDashboard,
   MessageSquare,
   Sliders,
@@ -27,10 +26,9 @@ const TABS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'data', label: 'Details', icon: Database },
+  { id: 'data', label: 'Data', icon: Database },
   { id: 'source', label: 'Source', icon: Sliders },
-  { id: 'alerts', label: 'Alerts', icon: Bell },
-  { id: 'reports', label: 'Reports', icon: FileBarChart2 },
+  { id: 'alerts-reports', label: 'Alerts & Reports', icon: Bell },
 ];
 
 export const WorkspaceTabs: React.FC<WorkspaceTabsProps> = ({
@@ -98,7 +96,7 @@ export const WorkspaceTabs: React.FC<WorkspaceTabsProps> = ({
                     {issueCount}
                   </span>
                 )}
-                {tab.id === 'alerts' &&
+                {tab.id === 'alerts-reports' &&
                   alertAttentionCount !== undefined &&
                   alertAttentionCount > 0 && (
                     <span

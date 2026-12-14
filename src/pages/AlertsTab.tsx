@@ -18,6 +18,7 @@ interface AlertsTabProps {
   alerts: AlertRule[];
   onUpdateAlerts: React.Dispatch<React.SetStateAction<AlertRule[]>>;
   onShowToast: (message: string, tone?: 'success' | 'info' | 'error') => void;
+  embedded?: boolean;
 }
 
 const CONDITIONS: { value: AlertRule['condition']; label: string }[] = [
@@ -31,6 +32,7 @@ export const AlertsTab: React.FC<AlertsTabProps> = ({
   alerts,
   onUpdateAlerts,
   onShowToast,
+  embedded = false,
 }) => {
   const [selectedAlert, setSelectedAlert] = useState<AlertRule | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -135,16 +137,15 @@ export const AlertsTab: React.FC<AlertsTabProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* A. Page Header */}
+      {/* A. Section / Page Header */}
       <section className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
+        {embedded ? (
+          <h2 className="text-[18px] font-semibold tracking-tight text-[#172B45]">Alerts</h2>
+        ) : (
           <h1 className="text-[24px] font-semibold tracking-tight text-[#172B45]">
             Alerts &amp; Monitoring
           </h1>
-          <p className="mt-1 text-[13px] text-[#667085]">
-            Track important metrics and receive notifications when business conditions change.
-          </p>
-        </div>
+        )}
 
         <button
           type="button"
