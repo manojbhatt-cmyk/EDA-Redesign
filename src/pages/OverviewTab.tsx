@@ -7,19 +7,16 @@ import {
   Columns3,
   Database,
   Lock,
-  MessageSquare,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
   SlidersHorizontal,
-  Sparkles,
 } from 'lucide-react';
 import {
   BASE_TREND_WEEKLY,
   DATA_QUALITY_ISSUES,
   DATASET_COLUMNS,
   FILTER_OPTIONS,
-  KEY_FINDINGS,
   RATE_BY_CATEGORY,
   TIME_COLUMNS,
   WORKSPACE_META,
@@ -38,8 +35,6 @@ import { RateByCategoryChart } from '../components/charts/RateByCategoryChart';
 import { NightsDistributionChart } from '../components/charts/NightsDistributionChart';
 
 interface OverviewTabProps {
-  activePanel: 'none' | 'insights' | 'chat';
-  onToggleInsights: () => void;
   onToggleChat: (question?: string) => void;
   onNavigateToData: (issueId?: string, semanticType?: SemanticType) => void;
   onShowToast: (message: string, tone?: 'success' | 'info' | 'error') => void;
@@ -61,12 +56,11 @@ const STATUS_SCALE: Record<string, number> = {
 };
 
 export const OverviewTab: React.FC<OverviewTabProps> = ({
-  activePanel,
-  onToggleInsights,
   onToggleChat,
   onNavigateToData,
   onShowToast,
 }) => {
+  const [selectedDataset, setSelectedDataset] = useState(WORKSPACE_META.name);
   const [dateRange, setDateRange] = useState(FILTER_OPTIONS.dateRanges[0]);
   const [timeRef, setTimeRef] = useState(TIME_COLUMNS[0].name);
   const [hotelChain, setHotelChain] = useState(FILTER_OPTIONS.hotelChains[0]);
@@ -114,12 +108,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   );
 
   const hasActiveFilter =
+    selectedDataset !== WORKSPACE_META.name ||
     dateRange !== FILTER_OPTIONS.dateRanges[0] ||
     timeRef !== TIME_COLUMNS[0].name ||
     hotelChain !== FILTER_OPTIONS.hotelChains[0] ||
     resStatus !== FILTER_OPTIONS.statuses[0];
 
   const resetFilters = () => {
+    setSelectedDataset(WORKSPACE_META.name);
     setDateRange(FILTER_OPTIONS.dateRanges[0]);
     setTimeRef(TIME_COLUMNS[0].name);
     setHotelChain(FILTER_OPTIONS.hotelChains[0]);
@@ -138,106 +134,58 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const topProfileColumns = DATASET_COLUMNS.slice(0, 8);
 
   return (
-    <div className="space-y-6">
-      {/* A. Page Header (No redundant explanatory paragraph) */}
-      <section className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-        <div className="min-w-0">
-          <div className="text-[12px] font-semibold uppercase tracking-wider text-[#2568B2]">
-            {WORKSPACE_META.name}
-          </div>
-          <h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight text-[#172B45]">
-            Data Overview
-          </h1>
-          <div className="mt-3 flex flex-wrap items-center gap-2.5 text-[13px]">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
-              <span>Records:</span>
-              <strong className="font-semibold text-[#172B45] tabular-nums">
-                {WORKSPACE_META.recordCount.toLocaleString()}
-              </strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
-              <span>Variables:</span>
-              <strong className="font-semibold text-[#172B45] tabular-nums">
-                {WORKSPACE_META.columnCount}
-              </strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
-              <span>Source:</span>
-              <strong className="font-semibold text-[#172B45]">{WORKSPACE_META.sourceType}</strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
-              <span>Updated:</span>
-              <strong className="font-semibold text-[#172B45]">9 Dec 2026</strong>
-            </span>
-          </div>
-        </div>
-
-        {/* Insights & Chat Controls */}
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onToggleInsights}
-            aria-pressed={activePanel === 'insights'}
-            className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-[13px] font-medium transition-colors ${
-              activePanel === 'insights'
-                ? 'border-[#2568B2] bg-[#2568B2] text-white'
-                : 'border-[#E5EAF0] bg-white text-[#172B45] hover:border-[#2568B2]/40 hover:bg-[#EBF3FB]/60 hover:text-[#2568B2]'
-            }`}
-          >
-            <Sparkles className="h-4 w-4 text-[#4FC6DF]" aria-hidden="true" />
-            <span>Insights</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
-                activePanel === 'insights'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-[#EBF3FB] text-[#2568B2]'
-              }`}
-            >
-              {KEY_FINDINGS.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onToggleChat()}
-            aria-pressed={activePanel === 'chat'}
-            className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-[13px] font-medium transition-colors ${
-              activePanel === 'chat'
-                ? 'border-[#2568B2] bg-[#2568B2] text-white'
-                : 'border-[#E5EAF0] bg-white text-[#172B45] hover:border-[#2568B2]/40 hover:bg-[#EBF3FB]/60 hover:text-[#2568B2]'
-            }`}
-          >
-            <MessageSquare className="h-4 w-4" aria-hidden="true" />
-            <span>Chat</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            aria-label="Refresh dataset analysis"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3.5 py-2 text-[13px] font-medium text-[#172B45] transition-colors hover:bg-[#F5F7FA] disabled:opacity-60"
-          >
-            <RefreshCw
-              className={`h-4 w-4 text-[#667085] ${isRefreshing ? 'animate-spin' : ''}`}
-              aria-hidden="true"
-            />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
+    <div className="space-y-4">
+      {/* A. Refined Page Header (No duplicate workspace label or Insights/Chat buttons) */}
+      <section className="flex flex-col justify-between gap-2 sm:flex-row sm:items-baseline">
+        <h1 className="text-[24px] font-semibold leading-tight tracking-tight text-[#172B45]">
+          Data Overview
+        </h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#667085]">
+          <span>
+            Records <strong className="font-semibold text-[#172B45] tabular-nums">{WORKSPACE_META.recordCount.toLocaleString()}</strong>
+          </span>
+          <span className="text-[#D0D7E2]" aria-hidden="true">|</span>
+          <span>
+            Variables <strong className="font-semibold text-[#172B45] tabular-nums">{WORKSPACE_META.columnCount}</strong>
+          </span>
+          <span className="text-[#D0D7E2]" aria-hidden="true">|</span>
+          <span>
+            Source <strong className="font-medium text-[#172B45]">{WORKSPACE_META.sourceType}</strong>
+          </span>
+          <span className="text-[#D0D7E2]" aria-hidden="true">|</span>
+          <span>
+            Updated <strong className="font-medium text-[#172B45]">9 Dec 2026</strong>
+          </span>
         </div>
       </section>
 
-      {/* B. Dataset Filters */}
+      {/* B. Compact Filter Toolbar (with single Refresh icon button on right) */}
       <section
         aria-label="Dataset filters"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5EAF0] bg-white px-4 py-2.5"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5EAF0] bg-white px-3.5 py-2"
       >
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-          <div className="flex items-center gap-2 border-r border-[#E5EAF0] pr-4 text-[13px]">
-            <SlidersHorizontal className="h-4 w-4 text-[#667085]" aria-hidden="true" />
-            <span className="text-[#667085]">Dataset:</span>
-            <span className="font-semibold text-[#172B45]">{WORKSPACE_META.name}</span>
-          </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <label className="inline-flex items-center gap-1.5 border-r border-[#E5EAF0] pr-3 text-[12px]">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#667085]" aria-hidden="true" />
+            <span className="text-[#667085]">Dataset</span>
+            <span className="relative inline-flex items-center">
+              <select
+                value={selectedDataset}
+                onChange={(e) => {
+                  setSelectedDataset(e.target.value);
+                  onShowToast(`Dataset set to ${e.target.value}.`, 'info');
+                }}
+                className="min-w-[140px] appearance-none rounded-md border border-[#E5EAF0] bg-[#F5F7FA] py-1 pl-2.5 pr-6 text-[12px] font-semibold text-[#172B45] transition-colors hover:border-[#D0D7E2] focus:border-[#2568B2] focus:bg-white"
+              >
+                <option value={WORKSPACE_META.name}>{WORKSPACE_META.name}</option>
+                <option value={WORKSPACE_META.fileName}>{WORKSPACE_META.fileName}</option>
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-1.5 h-3 w-3 text-[#667085]"
+                aria-hidden="true"
+              />
+            </span>
+          </label>
 
           {[
             {
@@ -247,14 +195,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               options: FILTER_OPTIONS.dateRanges,
             },
             {
-              label: 'Time reference',
+              label: 'Time Ref',
               value: timeRef,
               onChange: setTimeRef,
               options: TIME_COLUMNS.map((tc) => tc.name),
               displayMap: Object.fromEntries(TIME_COLUMNS.map((tc) => [tc.name, tc.label])),
             },
             {
-              label: 'Hotel chain',
+              label: 'Chain',
               value: hotelChain,
               onChange: setHotelChain,
               options: FILTER_OPTIONS.hotelChains,
@@ -266,13 +214,13 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               options: FILTER_OPTIONS.statuses,
             },
           ].map((f) => (
-            <label key={f.label} className="inline-flex items-center gap-2 text-[13px]">
+            <label key={f.label} className="inline-flex items-center gap-1.5 text-[12px]">
               <span className="text-[#667085]">{f.label}</span>
               <span className="relative inline-flex items-center">
                 <select
                   value={f.value}
                   onChange={(e) => f.onChange(e.target.value)}
-                  className="appearance-none rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] py-1.5 pl-3 pr-7 text-[13px] font-medium text-[#172B45] transition-colors hover:border-[#D0D7E2] focus:border-[#2568B2] focus:bg-white"
+                  className="appearance-none rounded-md border border-[#E5EAF0] bg-[#F5F7FA] py-1 pl-2.5 pr-6 text-[12px] font-medium text-[#172B45] transition-colors hover:border-[#D0D7E2] focus:border-[#2568B2] focus:bg-white"
                 >
                   {f.options.map((opt) => (
                     <option key={opt} value={opt}>
@@ -281,7 +229,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   ))}
                 </select>
                 <ChevronDown
-                  className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-[#667085]"
+                  className="pointer-events-none absolute right-1.5 h-3 w-3 text-[#667085]"
                   aria-hidden="true"
                 />
               </span>
@@ -289,103 +237,118 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           ))}
         </div>
 
-        {hasActiveFilter && (
+        <div className="flex shrink-0 items-center gap-1.5">
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-[#2568B2] hover:bg-[#EBF3FB]/60"
+            >
+              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+              <span>Reset</span>
+            </button>
+          )}
           <button
             type="button"
-            onClick={resetFilters}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[13px] font-medium text-[#2568B2] hover:bg-[#EBF3FB]/60"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            title="Refresh analysis"
+            aria-label="Refresh dataset analysis"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#E5EAF0] bg-[#F5F7FA] text-[#667085] transition-colors hover:border-[#D0D7E2] hover:bg-white hover:text-[#2568B2] disabled:opacity-60"
           >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Reset</span>
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin text-[#2568B2]' : ''}`}
+              aria-hidden="true"
+            />
           </button>
-        )}
+        </div>
       </section>
 
-      {/* C. Dataset Summary Cards (4 KPI cards) */}
+      {/* C. Uniform Dataset Summary Cards (4 KPI cards) */}
       <section
         aria-label="Dataset summary KPIs"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
+        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EBF3FB] text-[#2568B2]">
-                <Database className="h-4 w-4" aria-hidden="true" />
+            <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[#667085]">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F5F7FA] text-[#667085]">
+                <Database className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               Total Records
             </span>
             <Tooltip text="Total reservation rows matching the active workspace filters." />
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-[30px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="text-[28px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
               {formattedRecords}
             </span>
-            <span className="text-[13px] font-medium text-[#667085]">rows</span>
+            <span className="text-[12px] font-medium text-[#667085]">rows</span>
           </div>
-          <div className="mt-4 truncate border-t border-[#F2F4F7] pt-3 text-[13px] text-[#667085]">
+          <div className="mt-2.5 border-t border-[#F2F4F7] pt-2 text-[12px] text-[#667085]">
             {WORKSPACE_META.fileName} ({filteredRecordCount.toLocaleString()})
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
+        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EBF9FC] text-[#0E7490]">
-                <Columns3 className="h-4 w-4" aria-hidden="true" />
+            <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[#667085]">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F5F7FA] text-[#667085]">
+                <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               Total Variables
             </span>
             <Tooltip text="30 profiled variables plus 2 protected PII/ID columns." />
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-[30px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="text-[28px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
               {WORKSPACE_META.columnCount}
             </span>
-            <span className="text-[13px] font-medium text-[#667085]">variables</span>
+            <span className="text-[12px] font-medium text-[#667085]">variables</span>
           </div>
-          <div className="mt-4 truncate border-t border-[#F2F4F7] pt-3 text-[13px] text-[#667085]">
+          <div className="mt-2.5 border-t border-[#F2F4F7] pt-2 text-[12px] text-[#667085]">
             30 profiled · 2 protected
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
+        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FFFAEB] text-[#B54708]">
-                <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+            <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[#667085]">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F5F7FA] text-[#667085]">
+                <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               Data Quality
             </span>
             <Tooltip text="21 automated quality checks flagged across 8 issue categories." />
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-[30px] font-bold leading-none tracking-tight text-[#B54708] tabular-nums">
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="text-[28px] font-bold leading-none tracking-tight text-[#B54708] tabular-nums">
               21
             </span>
-            <span className="text-[13px] font-medium text-[#B54708]">issues</span>
+            <span className="text-[12px] font-medium text-[#B54708]">issues</span>
           </div>
-          <div className="mt-4 truncate border-t border-[#F2F4F7] pt-3 text-[13px] text-[#667085]">
-            7 needs attention · 8 needs review · 6 informational
+          <div className="mt-2.5 border-t border-[#F2F4F7] pt-2 text-[12px] text-[#667085]">
+            7 needs attention · 8 needs review · 6 info
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
+        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#667085]">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ECFDF3] text-[#027A48]">
-                <Calendar className="h-4 w-4" aria-hidden="true" />
+            <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[#667085]">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F5F7FA] text-[#667085]">
+                <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               Date Coverage
             </span>
             <Tooltip text="Date span covered by the selected time reference column." />
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-[30px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="text-[28px] font-bold leading-none tracking-tight text-[#172B45] tabular-nums">
               {dateRange === 'Last 12 months' ? '10' : dateRange === 'Jul 2025 – Dec 2025' ? '6' : '4'}
             </span>
-            <span className="text-[13px] font-medium text-[#667085]">months</span>
+            <span className="text-[12px] font-medium text-[#667085]">months</span>
           </div>
-          <div className="mt-4 truncate border-t border-[#F2F4F7] pt-3 text-[13px] font-medium text-[#027A48]">
+          <div className="mt-2.5 border-t border-[#F2F4F7] pt-2 text-[12px] font-medium text-[#027A48]">
             {dateRange === 'Last 12 months' ? WORKSPACE_META.dateCoverage : dateRange} · {timeRef}
           </div>
         </div>
@@ -445,7 +408,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   onClick={() => setSelectedColumn(col)}
                   className="cursor-pointer transition-colors hover:bg-[#EBF3FB]/40"
                 >
-                  <td className="px-5 py-3">
+                  <td className="px-5 py-2.5">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-[13px] font-semibold text-[#2568B2]">
                         {col.name}
@@ -540,7 +503,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           {priorityIssues.map((issue) => {
             const isExpanded = expandedIssueId === issue.id;
             return (
-              <div key={issue.id} className="px-5 py-3.5">
+              <div key={issue.id} className="px-5 py-3">
                 <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                   <button
                     type="button"

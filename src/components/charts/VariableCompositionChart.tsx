@@ -77,7 +77,7 @@ export const VariableCompositionChart: React.FC<VariableCompositionChartProps> =
         )}
       </div>
 
-      <div className="flex flex-col items-center gap-6 sm:flex-row">
+      <div className="flex flex-1 flex-col items-center justify-center gap-6 sm:flex-row">
         {/* Donut SVG */}
         <div className="relative flex h-[156px] w-[156px] shrink-0 items-center justify-center">
           <svg

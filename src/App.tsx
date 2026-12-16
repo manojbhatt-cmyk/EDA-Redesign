@@ -100,15 +100,13 @@ export function App() {
             <main
               role="tabpanel"
               aria-labelledby={`tab-${activeTab}`}
-              className={`w-full flex-1 px-6 py-6 transition-[padding] duration-200 lg:px-12 ${
+              className={`w-full flex-1 px-6 py-4 transition-[padding] duration-200 lg:px-12 ${
                 activePanel !== 'none' ? 'sm:pr-[416px]' : ''
               }`}
             >
               <div className="w-full max-w-[1440px]">
                 {activeTab === 'overview' && (
                   <OverviewTab
-                    activePanel={activePanel}
-                    onToggleInsights={handleToggleInsights}
                     onToggleChat={handleToggleChat}
                     onNavigateToData={handleNavigateToData}
                     onShowToast={showToast}

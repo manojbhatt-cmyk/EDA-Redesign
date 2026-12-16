@@ -54,12 +54,12 @@ export const WorkspaceTabs: React.FC<WorkspaceTabsProps> = ({
 
   return (
     <div className="border-b border-[#E5EAF0] bg-white px-6 lg:px-12">
-      <div className="flex h-[52px] w-full max-w-[1440px] items-center justify-between gap-6">
+      <div className="flex h-[44px] w-full max-w-[1440px] items-center justify-between gap-4">
         <div
           role="tablist"
           aria-label="Workspace sections"
           onKeyDown={handleKeyDown}
-          className="flex h-full items-center gap-6 overflow-x-auto sm:gap-8"
+          className="flex h-full items-center gap-5 overflow-x-auto sm:gap-7"
         >
           {TABS.map((tab) => {
             const Icon = tab.icon;
@@ -117,7 +117,7 @@ export const WorkspaceTabs: React.FC<WorkspaceTabsProps> = ({
             type="button"
             onClick={onToggleInsights}
             aria-pressed={activePanel === 'insights'}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-medium transition-colors ${
               activePanel === 'insights'
                 ? 'border-[#2568B2] bg-[#EBF3FB] text-[#2568B2]'
                 : 'border-[#E5EAF0] bg-white text-[#172B45] hover:border-[#2568B2]/40 hover:bg-[#EBF3FB]/60 hover:text-[#2568B2]'
@@ -134,7 +134,7 @@ export const WorkspaceTabs: React.FC<WorkspaceTabsProps> = ({
             type="button"
             onClick={onToggleChat}
             aria-pressed={activePanel === 'chat'}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-medium transition-colors ${
               activePanel === 'chat'
                 ? 'border-[#2568B2] bg-[#EBF3FB] text-[#2568B2]'
                 : 'border-[#E5EAF0] bg-white text-[#172B45] hover:border-[#2568B2]/40 hover:bg-[#EBF3FB]/60 hover:text-[#2568B2]'
