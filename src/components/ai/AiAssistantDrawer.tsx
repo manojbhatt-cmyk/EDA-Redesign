@@ -31,7 +31,7 @@ const TAB_CONTEXT: Record<
     ],
   },
   data: {
-    label: 'Data',
+    label: 'Data Quality',
     description: 'Ask about missing values, column distributions, and data quality issues.',
     suggestions: [
       'Which columns have the most missing values?',

@@ -19,7 +19,7 @@ export const NightsDistributionChart: React.FC<{ scaleFactor?: number }> = ({
   const [hovered, setHovered] = useState<string | null>(null);
 
   return (
-    <div className="flex h-full flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5">
+    <div className="flex h-full flex-col rounded-xl border border-[#E5EAF0] bg-white p-5">
       <div className="mb-4 flex items-start justify-between gap-2">
         <div>
           <h3 className="text-[16px] font-semibold text-[#172B45]">
@@ -34,7 +34,7 @@ export const NightsDistributionChart: React.FC<{ scaleFactor?: number }> = ({
         </span>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-5">
         {NIGHTS_BUCKETS.map((b, idx) => {
           const scaledBookings = Math.max(1, Math.round(b.bookings * scaleFactor));
           const isHovered = hovered === b.label;
@@ -78,7 +78,7 @@ export const NightsDistributionChart: React.FC<{ scaleFactor?: number }> = ({
         })}
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-[#F2F4F7] pt-3 text-[12px] text-[#667085]">
+      <div className="mt-auto flex items-center justify-between border-t border-[#F2F4F7] pt-3 text-[12px] text-[#667085]">
         <span>Total nights stayed: <strong className="text-[#172B45]">913,372</strong></span>
         <span>48 distinct stay lengths</span>
       </div>

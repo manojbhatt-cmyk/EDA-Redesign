@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Calendar,
   ChevronDown,
-  ChevronRight,
   Columns3,
   Database,
   Lock,
@@ -14,7 +13,6 @@ import {
 } from 'lucide-react';
 import {
   BASE_TREND_WEEKLY,
-  DATA_QUALITY_ISSUES,
   DATASET_COLUMNS,
   FILTER_OPTIONS,
   RATE_BY_CATEGORY,
@@ -25,7 +23,6 @@ import type { DatasetColumn, SemanticType } from '../types/workspace';
 import {
   ColumnStatusBadge,
   SemanticTypeBadge,
-  SeverityBadge,
 } from '../components/ui/Badges';
 import { Tooltip } from '../components/ui/Tooltip';
 import { SideDrawer } from '../components/ui/SideDrawer';
@@ -67,7 +64,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const [resStatus, setResStatus] = useState(FILTER_OPTIONS.statuses[0]);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const [expandedIssueId, setExpandedIssueId] = useState<string | null>(null);
   const [selectedColumn, setSelectedColumn] = useState<DatasetColumn | null>(null);
 
   const scaleFactor = useMemo(() => {
@@ -130,7 +126,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     }, 450);
   };
 
-  const priorityIssues = DATA_QUALITY_ISSUES.slice(0, 4);
   const topProfileColumns = DATASET_COLUMNS.slice(0, 8);
 
   return (
@@ -159,14 +154,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         </div>
       </section>
 
-      {/* B. Compact Filter Toolbar (with single Refresh icon button on right) */}
+      {/* B. Compact Filter Toolbar (Single-line on laptop & desktop) */}
       <section
         aria-label="Dataset filters"
-        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5EAF0] bg-white px-3.5 py-2"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5EAF0] bg-white px-3 py-2 lg:flex-nowrap"
       >
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <label className="inline-flex items-center gap-1.5 border-r border-[#E5EAF0] pr-3 text-[12px]">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[#667085]" aria-hidden="true" />
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 lg:flex-nowrap">
+          <label className="inline-flex shrink-0 items-center gap-1.5 border-r border-[#E5EAF0] pr-2.5 text-[12px]">
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[#667085]" aria-hidden="true" />
             <span className="text-[#667085]">Dataset</span>
             <span className="relative inline-flex items-center">
               <select
@@ -175,7 +170,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   setSelectedDataset(e.target.value);
                   onShowToast(`Dataset set to ${e.target.value}.`, 'info');
                 }}
-                className="min-w-[140px] appearance-none rounded-md border border-[#E5EAF0] bg-[#F5F7FA] py-1 pl-2.5 pr-6 text-[12px] font-semibold text-[#172B45] transition-colors hover:border-[#D0D7E2] focus:border-[#2568B2] focus:bg-white"
+                className="min-w-[116px] appearance-none rounded-md border border-[#E5EAF0] bg-[#F5F7FA] py-1 pl-2 pr-5 text-[12px] font-semibold text-[#172B45] transition-colors hover:border-[#D0D7E2] focus:border-[#2568B2] focus:bg-white"
               >
                 <option value={WORKSPACE_META.name}>{WORKSPACE_META.name}</option>
                 <option value={WORKSPACE_META.fileName}>{WORKSPACE_META.fileName}</option>
@@ -214,13 +209,13 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               options: FILTER_OPTIONS.statuses,
             },
           ].map((f) => (
-            <label key={f.label} className="inline-flex items-center gap-1.5 text-[12px]">
-              <span className="text-[#667085]">{f.label}</span>
+            <label key={f.label} className="inline-flex shrink-0 items-center gap-1.5 text-[12px]">
+              <span className="whitespace-nowrap text-[#667085]">{f.label}</span>
               <span className="relative inline-flex items-center">
                 <select
                   value={f.value}
                   onChange={(e) => f.onChange(e.target.value)}
-                  className="appearance-none rounded-md border border-[#E5EAF0] bg-[#F5F7FA] py-1 pl-2.5 pr-6 text-[12px] font-medium text-[#172B45] transition-colors hover:border-[#D0D7E2] focus:border-[#2568B2] focus:bg-white"
+                  className="appearance-none rounded-md border border-[#E5EAF0] bg-[#F5F7FA] py-1 pl-2 pr-5 text-[12px] font-medium text-[#172B45] transition-colors hover:border-[#D0D7E2] focus:border-[#2568B2] focus:bg-white"
                 >
                   {f.options.map((opt) => (
                     <option key={opt} value={opt}>
@@ -466,143 +461,24 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         </div>
       </section>
 
-      {/* F. Data Quality Summary */}
-      <section aria-labelledby="dq-overview-heading" className="rounded-xl border border-[#E5EAF0] bg-white">
-        <div className="flex flex-col justify-between gap-3 border-b border-[#E5EAF0] px-5 py-4 md:flex-row md:items-center">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 id="dq-overview-heading" className="text-[18px] font-semibold text-[#172B45]">
-              Data Quality
-            </h2>
-            <span className="rounded-full bg-[#FFFAEB] px-2.5 py-0.5 text-[12px] font-semibold text-[#B54708]">
-              21 issues detected
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4 text-[13px]">
-            <span className="inline-flex items-center gap-1.5 font-medium text-[#B42318]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#F04438]" />7 Needs attention
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-medium text-[#B54708]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#F79009]" />8 Needs review
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-medium text-[#475467]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#98A2B3]" />6 Informational
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigateToData()}
-              className="inline-flex items-center gap-1 font-medium text-[#2568B2] hover:underline"
-            >
-              <span>Explore all 8 issue groups</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
+      {/* F. Know More About Your Data (Matches Field Profiling section container & hierarchy) */}
+      <section aria-labelledby="know-more-heading" className="rounded-xl border border-[#E5EAF0] bg-white">
+        <div className="border-b border-[#E5EAF0] px-5 py-4">
+          <h2 id="know-more-heading" className="text-[16px] font-semibold text-[#172B45]">
+            Know More About Your Data
+          </h2>
+          <p className="mt-0.5 text-[12px] text-[#667085]">
+            Explore additional trends, patterns and meaningful information within your dataset.
+          </p>
         </div>
 
-        <div className="divide-y divide-[#E5EAF0]">
-          {priorityIssues.map((issue) => {
-            const isExpanded = expandedIssueId === issue.id;
-            return (
-              <div key={issue.id} className="px-5 py-3">
-                <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                  <button
-                    type="button"
-                    aria-expanded={isExpanded}
-                    onClick={() => setExpandedIssueId(isExpanded ? null : issue.id)}
-                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                  >
-                    {isExpanded ? (
-                      <ChevronDown className="h-4 w-4 shrink-0 text-[#667085]" aria-hidden="true" />
-                    ) : (
-                      <ChevronRight className="h-4 w-4 shrink-0 text-[#667085]" aria-hidden="true" />
-                    )}
-                    <SeverityBadge severity={issue.severity} />
-                    <span className="text-[14px] font-semibold text-[#172B45]">
-                      {issue.title}
-                    </span>
-                    <span className="rounded bg-[#F2F4F7] px-2 py-0.5 text-[12px] font-medium text-[#667085]">
-                      {issue.affectedColumns.length} columns
-                    </span>
-                  </button>
-
-                  <div className="flex items-center gap-3 pl-7 sm:pl-0">
-                    <button
-                      type="button"
-                      onClick={() => setExpandedIssueId(isExpanded ? null : issue.id)}
-                      className="text-[13px] font-medium text-[#2568B2] hover:underline"
-                    >
-                      {isExpanded ? 'Hide details' : 'View details'}
-                    </button>
-                  </div>
-                </div>
-
-                {!isExpanded && (
-                  <p className="mt-1 pl-7 text-[13px] text-[#667085]">{issue.whatIsIt}</p>
-                )}
-
-                {isExpanded && (
-                  <div className="mt-3 grid grid-cols-1 gap-4 rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] p-4 text-[13px] md:grid-cols-2">
-                    <div className="space-y-2">
-                      <div>
-                        <span className="font-semibold text-[#172B45]">What is wrong: </span>
-                        <span className="text-[#667085]">{issue.whatIsIt}</span>
-                      </div>
-                      <div>
-                        <span className="font-semibold text-[#172B45]">Why it matters: </span>
-                        <span className="text-[#667085]">{issue.whyItMatters}</span>
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <div>
-                        <span className="font-semibold text-[#172B45]">Affected columns:</span>
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {issue.affectedColumns.map((colName) => (
-                            <button
-                              key={colName}
-                              type="button"
-                              onClick={() => {
-                                const col = DATASET_COLUMNS.find((c) => c.name === colName);
-                                if (col) setSelectedColumn(col);
-                              }}
-                              className="rounded border border-[#D0D7E2] bg-white px-2 py-0.5 font-mono text-[12px] text-[#2568B2] hover:border-[#2568B2]"
-                            >
-                              {colName}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <div>
-                        <span className="font-semibold text-[#172B45]">Suggested next steps: </span>
-                        <span className="text-[#667085]">{issue.recommendedAction}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onNavigateToData(issue.id)}
-                        className="inline-flex items-center gap-1 pt-1 text-[13px] font-medium text-[#2568B2] hover:underline"
-                      >
-                        <span>Inspect in Data tab</span>
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* G. Supporting Breakdowns (Rate by Category + Nights Distribution) */}
-      <section aria-label="Reservation rate and stay length breakdowns" className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-stretch">
-        <div className="xl:col-span-6">
+        <div className="grid grid-cols-1 gap-4 bg-[#F5F7FA]/40 p-4 xl:grid-cols-2 xl:items-stretch">
           <RateByCategoryChart
             items={filteredCategories}
             onSelectCategory={(code) =>
               onToggleChat(`Tell me more about rate type group ${code} performance.`)
             }
           />
-        </div>
-        <div className="xl:col-span-6">
           <NightsDistributionChart scaleFactor={scaleFactor} />
         </div>
       </section>

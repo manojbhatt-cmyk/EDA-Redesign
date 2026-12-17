@@ -211,7 +211,7 @@ export const DataTab: React.FC<DataTabProps> = ({
       {/* A. Page Header */}
       <section className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-[#172B45]">Data</h1>
+          <h1 className="text-[26px] font-semibold tracking-tight text-[#172B45]">Data Quality</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2.5 text-[13px]">
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
               <span>Rows:</span>
