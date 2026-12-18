@@ -39,6 +39,33 @@ const TAB_CONTEXT: Record<
       'Which columns are protected?',
     ],
   },
+  univariate: {
+    label: 'Univariate',
+    description: 'Ask about single-column distributions, skew, and outlier thresholds.',
+    suggestions: [
+      'Why is Total_Res_Rate right-skewed?',
+      'How should I handle 137.4K missing rate rows?',
+      'What does the IQR outlier count mean?',
+    ],
+  },
+  bivariate: {
+    label: 'Bivariate',
+    description: 'Ask about pairwise relationships, statistical tests, and group differences.',
+    suggestions: [
+      'Why was Kruskal-Wallis selected for Rate_Typ_Grp_Cd × Total_Res_Rate?',
+      'Which booking channel has the highest cancellation rate?',
+      'How does Nights_Qty relate to Total_Res_Rate?',
+    ],
+  },
+  multivariate: {
+    label: 'Multivariate',
+    description: 'Ask about correlations, drivers of cancellation, clusters, and PCA.',
+    suggestions: [
+      'What are the top drivers of cancellation?',
+      'Which columns overlap in the correlation matrix?',
+      'What distinguishes the 3 booking clusters?',
+    ],
+  },
   source: {
     label: 'Source & Configuration',
     description: 'Ask about time column selection, semantic types, or dataset updates.',

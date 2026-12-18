@@ -208,29 +208,9 @@ export const DataTab: React.FC<DataTabProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* A. Page Header */}
-      <section className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-        <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-[#172B45]">Data Quality</h1>
-          <div className="mt-3 flex flex-wrap items-center gap-2.5 text-[13px]">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
-              <span>Rows:</span>
-              <strong className="font-semibold text-[#172B45] tabular-nums">
-                {WORKSPACE_META.recordCount.toLocaleString()}
-              </strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1 text-[#667085]">
-              <span>Columns:</span>
-              <strong className="font-semibold text-[#172B45] tabular-nums">
-                {WORKSPACE_META.columnCount}
-              </strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#FEDF89] bg-[#FFFAEB] px-3 py-1 text-[#B54708]">
-              <span>Quality checks flagged:</span>
-              <strong className="font-semibold tabular-nums">21</strong>
-            </span>
-          </div>
-        </div>
+      {/* A. Compact Page Header */}
+      <section className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <h1 className="text-[26px] font-semibold tracking-tight text-[#172B45]">Data Quality</h1>
 
         {/* Search + Rescan */}
         <div className="flex flex-wrap items-center gap-2.5">
@@ -339,11 +319,12 @@ export const DataTab: React.FC<DataTabProps> = ({
           </button>
         </div>
 
-        <span className="text-[13px] text-[#667085]">
-          {subView === 'columns' && 'Click any column row to inspect distributions and sample values.'}
-          {subView === 'sample_rows' && '2 protected columns hidden (CUSTOMER_HASH_MAPPED, Confirm_No).'}
-          {subView === 'metrics' && 'Pin key metrics to keep them front and center in your workspace.'}
-        </span>
+        {subView !== 'columns' && (
+          <span className="text-[13px] text-[#667085]">
+            {subView === 'sample_rows' && '2 protected columns hidden (CUSTOMER_HASH_MAPPED, Confirm_No).'}
+            {subView === 'metrics' && 'Pin key metrics to keep them front and center in your workspace.'}
+          </span>
+        )}
       </div>
 
       {/* VIEW 1: COLUMNS */}

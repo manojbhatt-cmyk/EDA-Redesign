@@ -1,9 +1,12 @@
 import React from 'react';
 import {
+  BarChart2,
   Bell,
   Database,
+  GitCompareArrows,
   LayoutDashboard,
   MessageSquare,
+  Network,
   Sliders,
   Sparkles,
 } from 'lucide-react';
@@ -27,6 +30,9 @@ const TABS: {
 }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'data', label: 'Data Quality', icon: Database },
+  { id: 'univariate', label: 'Univariate', icon: BarChart2 },
+  { id: 'bivariate', label: 'Bivariate', icon: GitCompareArrows },
+  { id: 'multivariate', label: 'Multivariate', icon: Network },
   { id: 'source', label: 'Source', icon: Sliders },
   { id: 'alerts-reports', label: 'Alerts & Reports', icon: Bell },
 ];
@@ -59,7 +65,7 @@ export const WorkspaceTabs: React.FC<WorkspaceTabsProps> = ({
           role="tablist"
           aria-label="Workspace sections"
           onKeyDown={handleKeyDown}
-          className="flex h-full items-center gap-5 overflow-x-auto sm:gap-7"
+          className="flex h-full items-center gap-3.5 overflow-x-auto xl:gap-5"
         >
           {TABS.map((tab) => {
             const Icon = tab.icon;

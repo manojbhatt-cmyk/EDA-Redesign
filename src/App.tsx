@@ -6,6 +6,9 @@ import { WorkspaceHeader } from './components/layout/WorkspaceHeader';
 import { WorkspaceTabs } from './components/layout/WorkspaceTabs';
 import { OverviewTab } from './pages/OverviewTab';
 import { DataTab } from './pages/DataTab';
+import { UnivariateTab } from './pages/UnivariateTab';
+import { BivariateTab } from './pages/BivariateTab';
+import { MultivariateTab } from './pages/MultivariateTab';
 import { SourceTab } from './pages/SourceTab';
 import { AlertsReportsTab } from './pages/AlertsReportsTab';
 import { AiAssistantDrawer } from './components/ai/AiAssistantDrawer';
@@ -23,6 +26,7 @@ export function App() {
 
   const [pendingIssueId, setPendingIssueId] = useState<string | null>(null);
   const [pendingSemanticType, setPendingSemanticType] = useState<SemanticType | null>(null);
+  const [pendingBivariatePair, setPendingBivariatePair] = useState<{ x: string; y: string } | null>(null);
   const [alerts, setAlerts] = useState<AlertRule[]>(INITIAL_ALERTS);
   const [schedules, setSchedules] = useState<ScheduledReport[]>([]);
 
@@ -45,6 +49,11 @@ export function App() {
     if (issueId) setPendingIssueId(issueId);
     if (semanticType) setPendingSemanticType(semanticType);
     setActiveTab('data');
+  };
+
+  const handleOpenInBivariate = (xCol: string, yCol: string) => {
+    setPendingBivariatePair({ x: xCol, y: yCol });
+    setActiveTab('bivariate');
   };
 
   const handleToggleInsights = () => {
@@ -118,6 +127,25 @@ export function App() {
                     onClearInitialIssue={() => setPendingIssueId(null)}
                     initialSemanticFilter={pendingSemanticType}
                     onClearInitialSemanticFilter={() => setPendingSemanticType(null)}
+                  />
+                )}
+                {activeTab === 'univariate' && (
+                  <UnivariateTab
+                    onCompareInBivariate={handleOpenInBivariate}
+                    onShowToast={showToast}
+                  />
+                )}
+                {activeTab === 'bivariate' && (
+                  <BivariateTab
+                    initialPair={pendingBivariatePair}
+                    onClearInitialPair={() => setPendingBivariatePair(null)}
+                    onShowToast={showToast}
+                  />
+                )}
+                {activeTab === 'multivariate' && (
+                  <MultivariateTab
+                    onOpenInBivariate={handleOpenInBivariate}
+                    onShowToast={showToast}
                   />
                 )}
                 {activeTab === 'source' && (
