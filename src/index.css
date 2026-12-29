@@ -3,23 +3,25 @@
 :root {
   --tiq-primary: #2568B2;
   --tiq-primary-hover: #1E5696;
-  --tiq-primary-soft: #EBF3FB;
+  --tiq-primary-soft: #EAF3FC;
+  --tiq-primary-tint: #F3F8FD;
+  --tiq-navy: #17324D;
   --tiq-secondary: #4FC6DF;
   --tiq-secondary-soft: #EBF9FC;
-  --tiq-bg: #F5F7FA;
+  --tiq-bg: #F4F6FA;
   --tiq-card: #FFFFFF;
-  --tiq-text-primary: #172B45;
-  --tiq-text-secondary: #667085;
+  --tiq-text-primary: #203247;
+  --tiq-text-secondary: #687789;
   --tiq-text-muted: #98A2B3;
-  --tiq-border: #E5EAF0;
-  --tiq-border-strong: #D0D7E2;
+  --tiq-border: #E2E8F0;
+  --tiq-border-strong: #CBD5E1;
   --tiq-success: #12B76A;
   --tiq-success-bg: #ECFDF3;
   --tiq-warning: #F79009;
   --tiq-warning-bg: #FFFAEB;
   --tiq-danger: #F04438;
   --tiq-danger-bg: #FEF3F2;
-  --tiq-neutral: #667085;
+  --tiq-neutral: #687789;
   --tiq-neutral-bg: #F2F4F7;
 }
 

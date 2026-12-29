@@ -15,8 +15,14 @@ import {
 import {
   BIVARIATE_FIELDS,
   SUGGESTED_PAIRS,
+  UNIVARIATE_COLUMNS,
   getBivariateAnalysis,
 } from '../data/statisticalAnalysisData';
+import {
+  DATA_TYPE_THEME,
+  SidebarDistributionPreview,
+  type PreviewKind,
+} from '../components/charts/SidebarDistributionPreview';
 
 interface BivariateTabProps {
   initialPair?: { x: string; y: string } | null;
@@ -51,6 +57,67 @@ const STATUS_SCALE: Record<string, number> = {
   Cancelled: 0.24,
   'Checked Out': 0.12,
 };
+
+const RATE_FILTER_SCALE: Record<string, number> = {
+  All: 1,
+  '₹0 (Complimentary)': 0.001,
+  '₹1 – ₹15,000': 0.29,
+  '₹15,001 – ₹35,000': 0.44,
+  '> ₹35,000': 0.25,
+  'Outliers (> ₹68K)': 0.019,
+};
+
+const LEAD_FILTER_SCALE: Record<string, number> = {
+  All: 1,
+  '0–3 days': 0.31,
+  '4–7 days': 0.17,
+  '8–30 days': 0.33,
+  '31+ days': 0.19,
+};
+
+const NIGHTS_FILTER_SCALE: Record<string, number> = {
+  All: 1,
+  '1–2 nights': 0.64,
+  '3–5 nights': 0.28,
+  '6+ nights': 0.08,
+};
+
+const ROOM_FILTER_SCALE: Record<string, number> = {
+  All: 1,
+  '1 room': 0.88,
+  '2 rooms': 0.09,
+  '3+ rooms': 0.03,
+};
+
+const RATE_GRP_FILTER_SCALE: Record<string, number> = {
+  All: 1,
+  INT: 0.33,
+  COR: 0.24,
+  PAC: 0.16,
+  PRO: 0.12,
+  GOV: 0.08,
+  OTH: 0.07,
+};
+
+const CHANNEL_FILTER_SCALE: Record<string, number> = {
+  All: 1,
+  WEB: 0.36,
+  OTA: 0.28,
+  GDS: 0.18,
+  DIR: 0.11,
+  CORP: 0.07,
+};
+
+const ALREADY_MAPPED_FILTER_COLS = new Set([
+  'Chain_NM',
+  'Res_Status_Cd',
+  'Total_Res_Rate',
+  'Lead_Time_Days',
+  'Nights_Qty',
+  'Room_Qty',
+  'Rate_Typ_Grp_Cd',
+  'Channel_Cd',
+]);
 
 interface HeatmapCell {
   xIdx: number;
@@ -142,6 +209,16 @@ export const BivariateTab: React.FC<BivariateTabProps> = ({
   const [statusFilter, setStatusFilter] = useState('All');
   const [showMoreFilters, setShowMoreFilters] = useState(false);
 
+  // Additional column filters (More Filters panel)
+  const [rateFilter, setRateFilter] = useState('All');
+  const [leadFilter, setLeadFilter] = useState('All');
+  const [nightsFilter, setNightsFilter] = useState('All');
+  const [roomFilter, setRoomFilter] = useState('All');
+  const [rateGrpFilter, setRateGrpFilter] = useState('All');
+  const [channelFilter, setChannelFilter] = useState('All');
+  const [anotherCol, setAnotherCol] = useState('');
+  const [anotherColVal, setAnotherColVal] = useState('All');
+
   // Column search & pair state
   const [searchQuery, setSearchQuery] = useState('');
   const [xCol, setXCol] = useState(initialPair?.x || 'Nights_Qty');
@@ -156,6 +233,8 @@ export const BivariateTab: React.FC<BivariateTabProps> = ({
   const [confidenceLevel, setConfidenceLevel] = useState<'90%' | '95%' | '99%'>('95%');
   const [openAccordion, setOpenAccordion] = useState<string | null>(null);
   const [hoveredCell, setHoveredCell] = useState<HeatmapCell | null>(null);
+  const [draggedField, setDraggedField] = useState<string | null>(null);
+  const [dragOverSlot, setDragOverSlot] = useState<'x' | 'y' | null>(null);
 
   useEffect(() => {
     if (initialPair) {
@@ -179,13 +258,83 @@ export const BivariateTab: React.FC<BivariateTabProps> = ({
     }
   };
 
+  const remainingColumns = useMemo(
+    () => UNIVARIATE_COLUMNS.filter((c) => !ALREADY_MAPPED_FILTER_COLS.has(c.name)),
+    []
+  );
+
+  const selectedAnotherColProfile = useMemo(
+    () => remainingColumns.find((c) => c.name === anotherCol) ?? null,
+    [remainingColumns, anotherCol]
+  );
+
+  const activeExtraFilterCount = useMemo(() => {
+    let count = 0;
+    if (rateFilter !== 'All') count += 1;
+    if (leadFilter !== 'All') count += 1;
+    if (nightsFilter !== 'All') count += 1;
+    if (roomFilter !== 'All') count += 1;
+    if (rateGrpFilter !== 'All') count += 1;
+    if (channelFilter !== 'All') count += 1;
+    if (anotherCol && anotherColVal !== 'All') count += 1;
+    return count;
+  }, [rateFilter, leadFilter, nightsFilter, roomFilter, rateGrpFilter, channelFilter, anotherCol, anotherColVal]);
+
+  const hasAnyFilter =
+    period !== 'all' ||
+    chainFilter !== 'All' ||
+    statusFilter !== 'All' ||
+    activeExtraFilterCount > 0;
+
+  const resetAllFilters = () => {
+    handlePeriodChange('all');
+    setChainFilter('All');
+    setStatusFilter('All');
+    setRateFilter('All');
+    setLeadFilter('All');
+    setNightsFilter('All');
+    setRoomFilter('All');
+    setRateGrpFilter('All');
+    setChannelFilter('All');
+    setAnotherCol('');
+    setAnotherColVal('All');
+  };
+
   const filteredRowCount = useMemo(() => {
     const base = 471720;
     const periodScale = period === 'h2_2025' ? 0.61 : period === 'q1_2026' ? 0.39 : 1;
+    const anotherScale =
+      selectedAnotherColProfile && anotherColVal !== 'All'
+        ? (() => {
+            const bin = selectedAnotherColProfile.bins.find((b) => b.label === anotherColVal);
+            return bin ? Math.max(0.01, bin.count / base) : 1;
+          })()
+        : 1;
     const scale =
-      periodScale * (CHAIN_SCALE[chainFilter] ?? 1) * (STATUS_SCALE[statusFilter] ?? 1);
-    return Math.max(1200, Math.round(base * scale));
-  }, [period, chainFilter, statusFilter]);
+      periodScale *
+      (CHAIN_SCALE[chainFilter] ?? 1) *
+      (STATUS_SCALE[statusFilter] ?? 1) *
+      (RATE_FILTER_SCALE[rateFilter] ?? 1) *
+      (LEAD_FILTER_SCALE[leadFilter] ?? 1) *
+      (NIGHTS_FILTER_SCALE[nightsFilter] ?? 1) *
+      (ROOM_FILTER_SCALE[roomFilter] ?? 1) *
+      (RATE_GRP_FILTER_SCALE[rateGrpFilter] ?? 1) *
+      (CHANNEL_FILTER_SCALE[channelFilter] ?? 1) *
+      anotherScale;
+    return Math.max(120, Math.round(base * scale));
+  }, [
+    period,
+    chainFilter,
+    statusFilter,
+    rateFilter,
+    leadFilter,
+    nightsFilter,
+    roomFilter,
+    rateGrpFilter,
+    channelFilter,
+    selectedAnotherColProfile,
+    anotherColVal,
+  ]);
 
   const groupedFields = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -228,141 +377,277 @@ export const BivariateTab: React.FC<BivariateTabProps> = ({
   };
 
   const fieldIcon = (type: 'Number' | 'Category' | 'Date') => {
-    if (type === 'Number') return <Hash className="w-3.5 h-3.5 text-[#667085] shrink-0" />;
-    if (type === 'Category') return <Tag className="w-3.5 h-3.5 text-[#667085] shrink-0" />;
-    return <Calendar className="w-3.5 h-3.5 text-[#667085] shrink-0" />;
+    const colorCls = DATA_TYPE_THEME[type as PreviewKind].iconColor;
+    if (type === 'Number') return <Hash className={`w-3.5 h-3.5 shrink-0 ${colorCls}`} />;
+    if (type === 'Category') return <Tag className={`w-3.5 h-3.5 shrink-0 ${colorCls}`} />;
+    return <Calendar className={`w-3.5 h-3.5 shrink-0 ${colorCls}`} />;
   };
 
   const splitOptions = ['Nothing', 'Chain_NM', 'Rate_Typ_Grp_Cd', 'Channel_Cd', 'Res_Status_Cd'];
 
   const displayedRowsCompared = useMemo(() => {
-    if (chainFilter === 'All' && statusFilter === 'All' && period === 'all') {
+    if (!hasAnyFilter) {
       return result.rowsUsed;
     }
     return Math.round(filteredRowCount * 0.708).toLocaleString();
-  }, [result.rowsUsed, chainFilter, statusFilter, period, filteredRowCount]);
+  }, [result.rowsUsed, hasAnyFilter, filteredRowCount]);
 
   const strengthColor =
     result.strength === 'Strong'
-      ? 'text-[#172B45]'
+      ? 'text-[#059669]'
       : result.strength === 'Moderate'
         ? 'text-[#2568B2]'
         : 'text-[#667085]';
 
   return (
     <div className="space-y-3">
-      {/* Shared Top Filter Bar */}
-      <div className="bg-white border border-[#E5EAF0] rounded-lg px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-        <div className="flex flex-wrap items-center gap-2 text-[12px]">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[#667085]">Period</span>
-            <select
-              aria-label="Period"
-              value={period}
-              onChange={(e) => handlePeriodChange(e.target.value as 'all' | '12m' | 'h2_2025' | 'q1_2026')}
-              className="border border-[#E5EAF0] rounded-md px-2 py-1 text-[12px] font-medium text-[#172B45] bg-white focus:outline-none focus:border-[#2568B2]"
-            >
-              <option value="all">All dates</option>
-              <option value="12m">Last 12 months</option>
-              <option value="h2_2025">Jul–Dec 2025</option>
-              <option value="q1_2026">Jan–Apr 2026</option>
-            </select>
-          </div>
+      {/* Shared Top Filter Bar + Expandable More Filters Panel */}
+      <div className="bg-white border border-[#E2E8F0] rounded-xl px-4 py-2.5 shadow-[0_1px_2px_rgba(23,50,77,0.04)]">
+        {/* Row 1: Primary Filters */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-[12px]">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[#687789]">Period</span>
+              <select
+                aria-label="Period"
+                value={period}
+                onChange={(e) => handlePeriodChange(e.target.value as 'all' | '12m' | 'h2_2025' | 'q1_2026')}
+                className="h-7 border border-[#E2E8F0] rounded-md px-2 text-[12px] font-medium text-[#203247] bg-white focus:outline-none focus:border-[#2568B2]"
+              >
+                <option value="all">All dates</option>
+                <option value="12m">Last 12 months</option>
+                <option value="h2_2025">Jul–Dec 2025</option>
+                <option value="q1_2026">Jan–Apr 2026</option>
+              </select>
+            </div>
 
-          <div className="flex items-center gap-1.5">
-            <input
-              type="date"
-              aria-label="Start date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="border border-[#E5EAF0] rounded-md px-2 py-1 text-[12px] text-[#172B45] bg-white focus:outline-none focus:border-[#2568B2]"
-            />
-            <span className="text-[#98A2B3]">to</span>
-            <input
-              type="date"
-              aria-label="End date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="border border-[#E5EAF0] rounded-md px-2 py-1 text-[12px] text-[#172B45] bg-white focus:outline-none focus:border-[#2568B2]"
-            />
-          </div>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="date"
+                aria-label="Start date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="h-7 border border-[#E2E8F0] rounded-md px-2 text-[12px] text-[#203247] bg-white focus:outline-none focus:border-[#2568B2]"
+              />
+              <span className="text-[#98A2B3]">to</span>
+              <input
+                type="date"
+                aria-label="End date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="h-7 border border-[#E2E8F0] rounded-md px-2 text-[12px] text-[#203247] bg-white focus:outline-none focus:border-[#2568B2]"
+              />
+            </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-[#667085]">Chain</span>
-            <select
-              aria-label="Chain"
-              value={chainFilter}
-              onChange={(e) => setChainFilter(e.target.value)}
-              className="border border-[#E5EAF0] rounded-md px-2 py-1 text-[12px] font-medium text-[#172B45] bg-white focus:outline-none focus:border-[#2568B2]"
-            >
-              <option value="All">All</option>
-              <option value="Taj">Taj</option>
-              <option value="SeleQtions">SeleQtions</option>
-              <option value="Vivanta">Vivanta</option>
-              <option value="Ginger">Ginger</option>
-            </select>
-          </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[#687789]">Chain</span>
+              <select
+                aria-label="Chain"
+                value={chainFilter}
+                onChange={(e) => setChainFilter(e.target.value)}
+                className="h-7 border border-[#E2E8F0] rounded-md px-2 text-[12px] font-medium text-[#203247] bg-white focus:outline-none focus:border-[#2568B2]"
+              >
+                <option value="All">All</option>
+                <option value="Taj">Taj</option>
+                <option value="SeleQtions">SeleQtions</option>
+                <option value="Vivanta">Vivanta</option>
+                <option value="Ginger">Ginger</option>
+              </select>
+            </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-[#667085]">Status</span>
-            <select
-              aria-label="Status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="border border-[#E5EAF0] rounded-md px-2 py-1 text-[12px] font-medium text-[#172B45] bg-white focus:outline-none focus:border-[#2568B2]"
-            >
-              <option value="All">All</option>
-              <option value="Reserved">Reserved</option>
-              <option value="Cancelled">Cancelled</option>
-              <option value="Checked Out">Checked Out</option>
-            </select>
-          </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[#687789]">Status</span>
+              <select
+                aria-label="Status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="h-7 border border-[#E2E8F0] rounded-md px-2 text-[12px] font-medium text-[#203247] bg-white focus:outline-none focus:border-[#2568B2]"
+              >
+                <option value="All">All</option>
+                <option value="Reserved">Reserved</option>
+                <option value="Cancelled">Cancelled</option>
+                <option value="Checked Out">Checked Out</option>
+              </select>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setShowMoreFilters((v) => !v)}
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-[#2568B2] hover:text-[#1D5494] px-1.5 py-1 rounded hover:bg-[#F5F7FA] transition-colors"
-          >
-            <Filter className="w-3 h-3" />
-            More filters
-            <ChevronDown className={`w-3 h-3 transition-transform ${showMoreFilters ? 'rotate-180' : ''}`} />
-          </button>
-        </div>
-
-        <div className="text-[12px] text-[#667085] font-medium tabular-nums">
-          <span className="text-[#172B45] font-semibold">{filteredRowCount.toLocaleString()}</span> rows
-        </div>
-      </div>
-
-      {showMoreFilters && (
-        <div className="bg-white border border-[#E5EAF0] rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[12px]">
-          <div className="flex flex-wrap items-center gap-3 text-[#667085]">
-            <span>Dataset: <strong className="text-[#172B45]">IHCL_REDUCED.csv</strong></span>
-            <span>·</span>
-            <span>Time Reference: <strong className="text-[#172B45]">Arrival_Dt</strong></span>
-            <span>·</span>
-            <span>Confidence: <strong className="text-[#172B45]">{confidenceLevel}</strong></span>
-          </div>
-          {(chainFilter !== 'All' || statusFilter !== 'All' || period !== 'all') && (
             <button
               type="button"
-              onClick={() => {
-                setChainFilter('All');
-                setStatusFilter('All');
-                handlePeriodChange('all');
-              }}
-              className="text-[#2568B2] hover:underline font-medium"
+              onClick={() => setShowMoreFilters((v) => !v)}
+              aria-expanded={showMoreFilters}
+              className="inline-flex h-7 items-center gap-1 text-[12px] font-medium text-[#2568B2] hover:text-[#1E5696] px-2 rounded-md hover:bg-[#EAF3FC] transition-colors"
             >
-              Reset filters
+              <Filter className="w-3 h-3" />
+              <span>{showMoreFilters ? 'Fewer filters' : 'More filters'}</span>
+              {activeExtraFilterCount > 0 && (
+                <span className="rounded-full bg-[#2568B2] px-1.5 py-0.2 text-[10px] font-semibold text-white">
+                  {activeExtraFilterCount}
+                </span>
+              )}
+              <ChevronDown
+                className={`w-3 h-3 transition-transform ${showMoreFilters ? 'rotate-180' : ''}`}
+              />
             </button>
-          )}
+          </div>
+
+          <div className="text-[12px] text-[#687789] font-medium tabular-nums">
+            <span className="text-[#203247] font-semibold">{filteredRowCount.toLocaleString()}</span> rows
+          </div>
         </div>
-      )}
+
+        {/* Expanded Row 2 & Row 3: Additional Dataset Column Filters */}
+        {showMoreFilters && (
+          <div className="mt-2.5 pt-2.5 border-t border-[#E2E8F0] space-y-2.5 text-[12px]">
+            {/* Row 2: Key Numerical & Categorical Column Filters */}
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-1.5">
+                <span className="text-[#687789]">Total_Res_Rate</span>
+                <select
+                  aria-label="Filter by Total_Res_Rate"
+                  value={rateFilter}
+                  onChange={(e) => setRateFilter(e.target.value)}
+                  className="h-7 border border-[#E2E8F0] rounded-md px-2 text-[12px] font-medium text-[#203247] bg-white focus:outline-none focus:border-[#2568B2]"
+                >
+                  {Object.keys(RATE_FILTER_SCALE).map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex items-center gap-1.5">
+                <span className="text-[#687789]">Lead_Time_Days</span>
+                <select
+                  aria-label="Filter by Lead_Time_Days"
+                  value={leadFilter}
+                  onChange={(e) => setLeadFilter(e.target.value)}
+                  className="h-7 border border-[#E2E8F0] rounded-md px-2 text-[12px] font-medium text-[#203247] bg-white focus:outline-none focus:border-[#2568B2]"
+                >
+                  {Object.keys(LEAD_FILTER_SCALE).map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex items-center gap-1.5">
+                <span className="text-[#687789]">Nights_Qty</span>
+                <select
+                  aria-label="Filter by Nights_Qty"
+                  value={nightsFilter}
+                  onChange={(e) => setNightsFilter(e.target.value)}
+                  className="h-7 border border-[#E2E8F0] rounded-md px-2 text-[12px] font-medium text-[#203247] bg-white focus:outline-none focus:border-[#2568B2]"
+                >
+                  {Object.keys(NIGHTS_FILTER_SCALE).map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex items-center gap-1.5">
+                <span className="text-[#687789]">Room_Qty</span>
+                <select
+                  aria-label="Filter by Room_Qty"
+                  value={roomFilter}
+                  onChange={(e) => setRoomFilter(e.target.value)}
+                  className="h-7 border border-[#E2E8F0] rounded-md px-2 text-[12px] font-medium text-[#203247] bg-white focus:outline-none focus:border-[#2568B2]"
+                >
+                  {Object.keys(ROOM_FILTER_SCALE).map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex items-center gap-1.5">
+                <span className="text-[#687789]">Rate_Typ_Grp_Cd</span>
+                <select
+                  aria-label="Filter by Rate_Typ_Grp_Cd"
+                  value={rateGrpFilter}
+                  onChange={(e) => setRateGrpFilter(e.target.value)}
+                  className="h-7 border border-[#E2E8F0] rounded-md px-2 text-[12px] font-medium text-[#203247] bg-white focus:outline-none focus:border-[#2568B2]"
+                >
+                  {Object.keys(RATE_GRP_FILTER_SCALE).map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex items-center gap-1.5">
+                <span className="text-[#687789]">Channel_Cd</span>
+                <select
+                  aria-label="Filter by Channel_Cd"
+                  value={channelFilter}
+                  onChange={(e) => setChannelFilter(e.target.value)}
+                  className="h-7 border border-[#E2E8F0] rounded-md px-2 text-[12px] font-medium text-[#203247] bg-white focus:outline-none focus:border-[#2568B2]"
+                >
+                  {Object.keys(CHANNEL_FILTER_SCALE).map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {/* Row 3: Dynamic Another Column + Reset */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-1.5">
+                  <span className="text-[#687789]">Another column</span>
+                  <select
+                    aria-label="Another column"
+                    value={anotherCol}
+                    onChange={(e) => {
+                      setAnotherCol(e.target.value);
+                      setAnotherColVal('All');
+                    }}
+                    className="h-7 border border-[#E2E8F0] rounded-md px-2 text-[12px] font-medium text-[#203247] bg-white focus:outline-none focus:border-[#2568B2]"
+                  >
+                    <option value="">Select column…</option>
+                    {remainingColumns.map((col) => (
+                      <option key={col.name} value={col.name}>
+                        {col.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {selectedAnotherColProfile && (
+                  selectedAnotherColProfile.bins.length > 0 ? (
+                    <select
+                      aria-label={`Value for ${selectedAnotherColProfile.name}`}
+                      value={anotherColVal}
+                      onChange={(e) => setAnotherColVal(e.target.value)}
+                      className="h-7 border border-[#E2E8F0] rounded-md px-2 text-[12px] font-medium text-[#203247] bg-[#F3F8FD] focus:outline-none focus:border-[#2568B2]"
+                    >
+                      <option value="All">All values</option>
+                      {selectedAnotherColProfile.bins.map((b) => (
+                        <option key={b.label} value={b.label}>
+                          {b.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="text-[11px] text-[#687789] italic">
+                      No discrete filter values available
+                    </span>
+                  )
+                )}
+              </div>
+
+              {hasAnyFilter && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="text-[12px] font-medium text-[#2568B2] hover:underline"
+                >
+                  Reset all filters
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Main 3-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left Sidebar: Column Selector */}
-        <aside className="lg:col-span-2 bg-white border border-[#E5EAF0] rounded-lg shadow-[0_1px_2px_rgba(16,24,40,0.03)] overflow-hidden">
+        <aside className="lg:col-span-2 bg-white border border-[#E2E8F0] rounded-xl shadow-[0_1px_2px_rgba(23,50,77,0.04)] overflow-hidden">
           <div className="p-2.5 border-b border-[#E5EAF0]">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-[#98A2B3] absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -380,36 +665,70 @@ export const BivariateTab: React.FC<BivariateTabProps> = ({
             {(['Numbers', 'Categories', 'Dates'] as const).map((group) => {
               const items = groupedFields[group];
               if (items.length === 0) return null;
+              const groupKind: PreviewKind =
+                group === 'Numbers' ? 'Number' : group === 'Categories' ? 'Category' : 'Date';
+              const groupTheme = DATA_TYPE_THEME[groupKind];
               return (
                 <div key={group}>
-                  <p className="px-2 mb-1 text-[11px] font-semibold text-[#98A2B3]">
-                    {group}
+                  <p className="px-2 mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#667085]">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: groupTheme.accent }}
+                      aria-hidden="true"
+                    />
+                    <span>{group}</span>
                   </p>
-                  <div className="space-y-0.5">
+                  <div className="space-y-1">
                     {items.map((field) => {
                       const isCompare = xCol === field.name;
                       const isAgainst = yCol === field.name;
                       const isSelected = isCompare || isAgainst;
+                      const isDragging = draggedField === field.name;
+                      const theme = DATA_TYPE_THEME[field.type as PreviewKind];
                       return (
                         <button
                           key={field.name}
                           type="button"
+                          draggable
+                          onDragStart={(e) => {
+                            setDraggedField(field.name);
+                            e.dataTransfer.setData('text/plain', field.name);
+                            e.dataTransfer.effectAllowed = 'copy';
+                          }}
+                          onDragEnd={() => {
+                            setDraggedField(null);
+                            setDragOverSlot(null);
+                          }}
                           onClick={() => handleFieldClick(field.name)}
-                          className={`w-full text-left px-2 py-1.5 rounded-md transition-colors flex items-start gap-2 ${
-                            isSelected
-                              ? 'bg-[#EFF6FF] text-[#172B45]'
-                              : 'hover:bg-[#F5F7FA] text-[#172B45]'
+                          className={`w-full text-left px-2 py-1.5 rounded-lg border transition-colors flex items-center justify-between gap-1.5 cursor-grab active:cursor-grabbing ${
+                            isDragging
+                              ? 'opacity-60 border-dashed border-[#2568B2] bg-[#EFF6FF]'
+                              : isSelected
+                                ? `${theme.softBg} ${theme.border} text-[#172B45] shadow-[0_1px_2px_rgba(16,24,40,0.04)]`
+                                : 'border-transparent hover:border-[#E5EAF0] hover:bg-[#F8FAFC] text-[#172B45]'
                           }`}
                         >
-                          <span className="mt-0.5">{fieldIcon(field.type)}</span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-[12px] font-medium truncate">
-                              {field.name}
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span
+                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${theme.softBg}`}
+                              aria-hidden="true"
+                            >
+                              {fieldIcon(field.type)}
                             </span>
-                            <span className="block text-[11px] text-[#667085] truncate">
-                              {FIELD_SHORT_META[field.name] ?? field.type}
+                            <span className="min-w-0 flex-1">
+                              <span className="block font-mono text-[11.5px] font-semibold text-[#203247] truncate">
+                                {field.name}
+                              </span>
+                              <span className="block text-[10.5px] text-[#687789] truncate">
+                                {FIELD_SHORT_META[field.name] ?? field.type}
+                              </span>
                             </span>
                           </span>
+                          <SidebarDistributionPreview
+                            columnName={field.name}
+                            kind={field.type as PreviewKind}
+                            isSelected={isSelected}
+                          />
                         </button>
                       );
                     })}
@@ -493,10 +812,30 @@ export const BivariateTab: React.FC<BivariateTabProps> = ({
             </div>
           )}
 
-          {/* Pair Selector Bar */}
+          {/* Pair Selector Bar (supports drag-and-drop from sidebar) */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 bg-white border border-[#E5EAF0] rounded-lg px-2.5 py-1.5 text-[12px]">
-              <Hash className="w-3.5 h-3.5 text-[#667085]" />
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOverSlot('x');
+              }}
+              onDragLeave={() => setDragOverSlot(null)}
+              onDrop={(e) => {
+                e.preventDefault();
+                const dropped = e.dataTransfer.getData('text/plain');
+                if (dropped && BIVARIATE_FIELDS.some((f) => f.name === dropped)) {
+                  setXCol(dropped);
+                  onShowToast(`Set Compare to ${dropped}`, 'info');
+                }
+                setDragOverSlot(null);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors ${
+                dragOverSlot === 'x'
+                  ? 'border-dashed border-[#2568B2] bg-[#EFF6FF]'
+                  : 'border-[#E5EAF0] bg-white'
+              }`}
+            >
+              {fieldIcon(BIVARIATE_FIELDS.find((f) => f.name === xCol)?.type ?? 'Number')}
               <span className="text-[#667085]">Compare</span>
               <select
                 aria-label="Compare column"
@@ -522,8 +861,28 @@ export const BivariateTab: React.FC<BivariateTabProps> = ({
               <ArrowLeftRight className="w-3.5 h-3.5" />
             </button>
 
-            <div className="inline-flex items-center gap-1.5 bg-white border border-[#E5EAF0] rounded-lg px-2.5 py-1.5 text-[12px]">
-              <Hash className="w-3.5 h-3.5 text-[#667085]" />
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOverSlot('y');
+              }}
+              onDragLeave={() => setDragOverSlot(null)}
+              onDrop={(e) => {
+                e.preventDefault();
+                const dropped = e.dataTransfer.getData('text/plain');
+                if (dropped && BIVARIATE_FIELDS.some((f) => f.name === dropped)) {
+                  setYCol(dropped);
+                  onShowToast(`Set Against to ${dropped}`, 'info');
+                }
+                setDragOverSlot(null);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors ${
+                dragOverSlot === 'y'
+                  ? 'border-dashed border-[#2568B2] bg-[#EFF6FF]'
+                  : 'border-[#E5EAF0] bg-white'
+              }`}
+            >
+              {fieldIcon(BIVARIATE_FIELDS.find((f) => f.name === yCol)?.type ?? 'Number')}
               <span className="text-[#667085]">Against</span>
               <select
                 aria-label="Against column"
@@ -557,7 +916,7 @@ export const BivariateTab: React.FC<BivariateTabProps> = ({
           </div>
 
           {/* Result + Visualization Card */}
-          <div className="bg-white border border-[#E5EAF0] rounded-lg p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-4">
+          <div className="bg-white border border-[#E2E8F0] border-t-2 border-t-[#2568B2] rounded-xl p-5 shadow-[0_1px_2px_rgba(23,50,77,0.04)] space-y-4">
             {/* Plain-English headline & sub-line */}
             <div>
               <p className="text-[14px] font-medium text-[#172B45] leading-snug">
@@ -800,7 +1159,7 @@ export const BivariateTab: React.FC<BivariateTabProps> = ({
         {/* Right Sidebar: Adjust this analysis + Worth noting */}
         <aside className="lg:col-span-3 space-y-3">
           {/* Card 1: Adjust this analysis */}
-          <div className="bg-white border border-[#E5EAF0] rounded-lg p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-3">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 shadow-[0_1px_2px_rgba(23,50,77,0.04)] space-y-3">
             <h3 className="text-[13px] font-semibold text-[#172B45]">
               Adjust this analysis
             </h3>
@@ -837,7 +1196,7 @@ export const BivariateTab: React.FC<BivariateTabProps> = ({
           </div>
 
           {/* Card 2: Worth noting */}
-          <div className="bg-white border border-[#E5EAF0] rounded-lg p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-3">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 shadow-[0_1px_2px_rgba(23,50,77,0.04)] space-y-3">
             <h3 className="text-[13px] font-semibold text-[#172B45]">
               Worth noting
             </h3>

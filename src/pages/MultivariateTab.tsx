@@ -78,8 +78,8 @@ export const MultivariateTab: React.FC<MultivariateTabProps> = ({
   const getCellStyle = (val: number, isDiag: boolean) => {
     if (isDiag) return 'bg-[#F2F4F7] text-[#98A2B3]';
     if (val >= 0.6) return 'bg-[#2568B2] text-white';
-    if (val >= 0.3) return 'bg-[#2568B2]/25 text-[#172B45]';
-    if (val > 0) return 'bg-[#EBF3FB] text-[#172B45]';
+    if (val >= 0.3) return 'bg-[#4FC6DF]/25 text-[#0E7490]';
+    if (val > 0) return 'bg-[#EFF6FF] text-[#2568B2]';
     if (val <= -0.2) return 'bg-[#FEF3F2] text-[#B42318]';
     return 'bg-[#F9FAFB] text-[#667085]';
   };

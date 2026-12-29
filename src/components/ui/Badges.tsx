@@ -47,11 +47,11 @@ export const SeverityBadge: React.FC<{ severity: Severity }> = ({ severity }) =>
 
 export const SemanticTypeBadge: React.FC<{ type: SemanticType }> = ({ type }) => {
   const config: Record<SemanticType, { icon: React.ComponentType<{ className?: string }>; cls: string }> = {
-    Category: { icon: Tag, cls: 'bg-[#EBF3FB] text-[#2568B2] border-[#CFE1F6]' },
+    Category: { icon: Tag, cls: 'bg-[#F5F3FF] text-[#7C3AED] border-[#DDD6FE]' },
     ID: { icon: Hash, cls: 'bg-[#F2F4F7] text-[#344054] border-[#E4E7EC]' },
-    Date: { icon: Calendar, cls: 'bg-[#EBF9FC] text-[#0E7490] border-[#BCEAF4]' },
-    Quantity: { icon: BarChart2, cls: 'bg-[#ECFDF3] text-[#027A48] border-[#ABEFC6]' },
-    Other: { icon: MoreHorizontal, cls: 'bg-[#F9FAFB] text-[#667085] border-[#E5EAF0]' },
+    Date: { icon: Calendar, cls: 'bg-[#F0FDFA] text-[#0D9488] border-[#99F6E4]' },
+    Quantity: { icon: BarChart2, cls: 'bg-[#EFF6FF] text-[#2568B2] border-[#BFDBFE]' },
+    Other: { icon: MoreHorizontal, cls: 'bg-[#ECFEFF] text-[#0E7490] border-[#A5F3FC]' },
   };
 
   const { icon: Icon, cls } = config[type];

@@ -264,10 +264,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         aria-label="Dataset summary KPIs"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-4">
+        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] border-t-2 border-t-[#2568B2] bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[#667085]">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F5F7FA] text-[#667085]">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EFF6FF] text-[#2568B2]">
                 <Database className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               Total Records
@@ -285,10 +285,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-4">
+        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] border-t-2 border-t-[#4FC6DF] bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[#667085]">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F5F7FA] text-[#667085]">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#ECFEFF] text-[#0E7490]">
                 <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               Total Variables
@@ -306,10 +306,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-4">
+        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] border-t-2 border-t-[#F59E0B] bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[#667085]">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F5F7FA] text-[#667085]">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#FFFAEB] text-[#D97706]">
                 <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               Data Quality
@@ -327,10 +327,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-4">
+        <div className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] border-t-2 border-t-[#0D9488] bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[#667085]">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F5F7FA] text-[#667085]">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F0FDFA] text-[#0D9488]">
                 <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               Date Coverage
@@ -462,17 +462,17 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       </section>
 
       {/* F. Know More About Your Data (Matches Field Profiling section container & hierarchy) */}
-      <section aria-labelledby="know-more-heading" className="rounded-xl border border-[#E5EAF0] bg-white">
-        <div className="border-b border-[#E5EAF0] px-5 py-4">
-          <h2 id="know-more-heading" className="text-[16px] font-semibold text-[#172B45]">
+      <section aria-labelledby="know-more-heading" className="rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(23,50,77,0.04)] overflow-hidden">
+        <div className="border-b border-[#E2E8F0] bg-[#F3F8FD] px-5 py-3.5">
+          <h2 id="know-more-heading" className="text-[16px] font-semibold text-[#203247]">
             Know More About Your Data
           </h2>
-          <p className="mt-0.5 text-[12px] text-[#667085]">
+          <p className="mt-0.5 text-[12px] text-[#687789]">
             Explore additional trends, patterns and meaningful information within your dataset.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 bg-[#F5F7FA]/40 p-4 xl:grid-cols-2 xl:items-stretch">
+        <div className="grid grid-cols-1 gap-4 bg-[#F4F6FA]/50 p-4 xl:grid-cols-2 xl:items-stretch">
           <RateByCategoryChart
             items={filteredCategories}
             onSelectCategory={(code) =>

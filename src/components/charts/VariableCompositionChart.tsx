@@ -7,11 +7,11 @@ interface VariableCompositionChartProps {
 }
 
 const TYPE_COLORS: Record<SemanticType, string> = {
-  Category: '#2568B2',
-  Quantity: '#4FC6DF',
-  Date: '#0E7490',
-  ID: '#667085',
-  Other: '#98A2B3',
+  Category: '#7C3AED',
+  Quantity: '#2568B2',
+  Date: '#0D9488',
+  ID: '#64748B',
+  Other: '#4FC6DF',
 };
 
 const TYPE_LABELS: Record<SemanticType, string> = {

@@ -17,6 +17,11 @@ import {
   type UnivariateColumnProfile,
   type UnivariateGroup,
 } from '../data/statisticalAnalysisData';
+import {
+  DATA_TYPE_THEME,
+  SidebarDistributionPreview,
+  type PreviewKind,
+} from '../components/charts/SidebarDistributionPreview';
 
 interface UnivariateTabProps {
   onCompareInBivariate: (xCol: string, yCol: string) => void;
@@ -124,6 +129,14 @@ export const UnivariateTab: React.FC<UnivariateTabProps> = ({
     if (group === 'Numbers') return Hash;
     if (group === 'Dates') return Calendar;
     return Tag;
+  };
+
+  const kindForGroup = (group: UnivariateGroup): PreviewKind => {
+    if (group === 'Numbers') return 'Number';
+    if (group === 'Categories') return 'Category';
+    if (group === 'Dates') return 'Date';
+    if (group === 'Identifiers') return 'ID';
+    return 'Other';
   };
 
   const handleCopyChart = () => {
@@ -246,7 +259,7 @@ export const UnivariateTab: React.FC<UnivariateTabProps> = ({
         {/* LEFT SIDEBAR: Searchable Grouped Column List (2 cols) */}
         <aside
           aria-label="Columns"
-          className="rounded-xl border border-[#E5EAF0] bg-white xl:col-span-2"
+          className="rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(23,50,77,0.04)] xl:col-span-2"
         >
           <div className="border-b border-[#E5EAF0] p-3">
             <div className="relative">
@@ -270,39 +283,61 @@ export const UnivariateTab: React.FC<UnivariateTabProps> = ({
               const items = filteredCols.filter((c) => c.group === group);
               if (items.length === 0) return null;
               const Icon = iconForGroup(group);
+              const kind = kindForGroup(group);
+              const theme = DATA_TYPE_THEME[kind];
               return (
                 <div key={group} className="mb-3 last:mb-0">
-                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#98A2B3]">
-                    {group}
+                  <div className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#667085]">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: theme.accent }}
+                      aria-hidden="true"
+                    />
+                    <span>{group}</span>
                   </div>
-                  <div className="space-y-0.5">
+                  <div className="space-y-1">
                     {items.map((col) => {
                       const isSel = col.name === activeCol.name;
+                      const secondaryMetric =
+                        group === 'Numbers'
+                          ? `Middle ${col.stats[1]?.value ?? '—'}`
+                          : group === 'Categories'
+                            ? `${col.stats[0]?.value ?? col.bins.length} values`
+                            : group === 'Dates'
+                              ? "Jul '25 – Apr '26"
+                              : col.stats[0]?.value ?? col.observation;
                       return (
                         <button
                           key={col.name}
                           type="button"
                           onClick={() => setSelectedColName(col.name)}
-                          className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors ${
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors ${
                             isSel
-                              ? 'bg-[#EBF3FB] text-[#2568B2]'
-                              : 'text-[#172B45] hover:bg-[#F5F7FA]'
+                              ? `${theme.softBg} ${theme.border} text-[#172B45] shadow-[0_1px_2px_rgba(16,24,40,0.04)]`
+                              : 'border-transparent text-[#172B45] hover:border-[#E5EAF0] hover:bg-[#F8FAFC]'
                           }`}
                         >
-                          <Icon
-                            className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                              isSel ? 'text-[#2568B2]' : 'text-[#98A2B3]'
-                            }`}
-                            aria-hidden="true"
-                          />
-                          <div className="min-w-0">
-                            <div className="truncate font-mono text-[12px] font-semibold">
-                              {col.name}
-                            </div>
-                            <div className="truncate text-[11px] text-[#667085]">
-                              {col.stats[1]?.value ?? col.observation}
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${theme.softBg}`}
+                              aria-hidden="true"
+                            >
+                              <Icon className={`h-3.5 w-3.5 ${theme.iconColor}`} />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate font-mono text-[11.5px] font-semibold text-[#203247]">
+                                {col.name}
+                              </div>
+                              <div className="truncate text-[10.5px] text-[#687789]">
+                                {secondaryMetric}
+                              </div>
                             </div>
                           </div>
+                          <SidebarDistributionPreview
+                            columnName={col.name}
+                            kind={kind}
+                            isSelected={isSel}
+                          />
                         </button>
                       );
                     })}
@@ -364,7 +399,7 @@ export const UnivariateTab: React.FC<UnivariateTabProps> = ({
           </div>
 
           {/* Plain-English Readout + 5 Inline Stats */}
-          <section className="rounded-xl border border-[#E5EAF0] bg-white p-5">
+          <section className="rounded-xl border border-[#E5EAF0] border-t-2 border-t-[#2568B2] bg-white p-5">
             <p className="text-[14px] font-medium leading-relaxed text-[#172B45]">
               {activeCol.agentReadout}
             </p>
@@ -375,14 +410,24 @@ export const UnivariateTab: React.FC<UnivariateTabProps> = ({
             )}
 
             <div className="mt-4 grid grid-cols-2 gap-4 border-t border-[#F2F4F7] pt-4 sm:grid-cols-5">
-              {summaryStats.map((st) => (
-                <div key={st.label}>
-                  <div className="text-[11px] text-[#667085]">{st.label}</div>
-                  <div className="mt-0.5 text-[14px] font-bold text-[#172B45] tabular-nums">
-                    {st.value}
+              {summaryStats.map((st) => {
+                const isMissing = st.label === 'Missing';
+                const isZeroMissing = isMissing && st.value.startsWith('0');
+                const isUnusual = st.label === 'Unusual' && !st.value.startsWith('0');
+                const valueColor = isZeroMissing
+                  ? 'text-[#059669]'
+                  : isMissing || isUnusual
+                    ? 'text-[#D97706]'
+                    : 'text-[#172B45]';
+                return (
+                  <div key={st.label}>
+                    <div className="text-[11px] font-medium text-[#667085]">{st.label}</div>
+                    <div className={`mt-0.5 text-[14px] font-bold tabular-nums ${valueColor}`}>
+                      {st.value}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
 
