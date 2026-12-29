@@ -1,51 +1,161 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
-  ArrowRight,
-  CheckCircle2,
-  FlaskConical,
-  GripVertical,
-  Play,
+  Calendar,
+  ChevronDown,
+  ChevronRight,
+  Filter,
+  Hash,
+  MessageSquare,
+  Search,
+  Sigma,
+  Tag,
+  X,
 } from 'lucide-react';
 import {
   BIVARIATE_FIELDS,
-  getBivariateAnalysis,
   SUGGESTED_PAIRS,
-  type BivariateField,
+  getBivariateAnalysis,
 } from '../data/statisticalAnalysisData';
-import { Tooltip } from '../components/ui/Tooltip';
-import { ModalDialog } from '../components/ui/ModalDialog';
 
 interface BivariateTabProps {
   initialPair?: { x: string; y: string } | null;
   onClearInitialPair?: () => void;
+  onAskInChat?: (question: string) => void;
   onShowToast: (message: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
-const FIELD_TYPE_BADGE: Record<BivariateField['type'], string> = {
-  Number: 'bg-[#ECFDF3] text-[#027A48] border-[#ABEFC6]',
-  Category: 'bg-[#EBF3FB] text-[#2568B2] border-[#CFE1F6]',
-  Date: 'bg-[#EBF9FC] text-[#0E7490] border-[#BCEAF4]',
+const FIELD_SHORT_META: Record<string, string> = {
+  Total_Res_Rate: 'Middle ₹24,500',
+  Lead_Time_Days: 'Middle 9.0d',
+  Nights_Qty: 'Middle 2.0n',
+  Room_Qty: 'Middle 1 rm',
+  Chain_NM: '4 values',
+  Rate_Typ_Grp_Cd: '8 values',
+  Channel_Cd: '5 values',
+  Res_Status_Cd: '4 values',
+  Arrival_Dt: "Jul '25 to Apr '26",
 };
+
+const CHAIN_SCALE: Record<string, number> = {
+  All: 1,
+  Taj: 0.44,
+  SeleQtions: 0.21,
+  Vivanta: 0.2,
+  Ginger: 0.15,
+};
+
+const STATUS_SCALE: Record<string, number> = {
+  All: 1,
+  Reserved: 0.64,
+  Cancelled: 0.24,
+  'Checked Out': 0.12,
+};
+
+interface HeatmapCell {
+  xIdx: number;
+  yIdx: number;
+  rows: number;
+  xLabel: string;
+  yLabel: string;
+}
+
+function buildHeatmapGrid(
+  xName: string,
+  yName: string,
+  scatterPoints: { x: number; y: number }[],
+  totalRows: number
+): {
+  cells: HeatmapCell[];
+  xTicks: string[];
+  yTicks: string[];
+  maxCellRows: number;
+} {
+  const cols = 10;
+  const rows = 6;
+  const xMin = Math.min(...scatterPoints.map((p) => p.x));
+  const xMax = Math.max(...scatterPoints.map((p) => p.x));
+  const yMin = Math.min(...scatterPoints.map((p) => p.y));
+  const yMax = Math.max(...scatterPoints.map((p) => p.y));
+  const xSpan = Math.max(1, xMax - xMin);
+  const ySpan = Math.max(1, yMax - yMin);
+
+  const counts = Array.from({ length: rows }, () => Array(cols).fill(0));
+
+  scatterPoints.forEach((p, idx) => {
+    const cx = Math.min(cols - 1, Math.max(0, Math.floor(((p.x - xMin) / xSpan) * (cols - 0.01))));
+    const cy = Math.min(rows - 1, Math.max(0, Math.floor(((p.y - yMin) / ySpan) * (rows - 0.01))));
+    const weight = Math.max(1200, Math.round((totalRows / scatterPoints.length) * (1.25 - idx * 0.05)));
+    counts[cy][cx] += weight;
+    if (cx + 1 < cols) counts[cy][cx + 1] += Math.round(weight * 0.35);
+    if (cy + 1 < rows) counts[cy + 1][cx] += Math.round(weight * 0.25);
+  });
+
+  const formatVal = (val: number, name: string) => {
+    if (name.toLowerCase().includes('rate')) {
+      return `₹${Math.round(val / 1000)}K`;
+    }
+    return Math.round(val).toLocaleString();
+  };
+
+  const xTicks = Array.from({ length: 6 }, (_, i) =>
+    formatVal(xMin + (xSpan * i) / 5, xName)
+  );
+  const yTicks = Array.from({ length: 5 }, (_, i) =>
+    formatVal(yMin + (ySpan * i) / 4, yName)
+  ).reverse();
+
+  const cells: HeatmapCell[] = [];
+  let maxCellRows = 1;
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const val = counts[r][c];
+      if (val > maxCellRows) maxCellRows = val;
+      const xStart = formatVal(xMin + (xSpan * c) / cols, xName);
+      const xEnd = formatVal(xMin + (xSpan * (c + 1)) / cols, xName);
+      const yStart = formatVal(yMin + (ySpan * r) / rows, yName);
+      const yEnd = formatVal(yMin + (ySpan * (r + 1)) / rows, yName);
+      cells.push({
+        xIdx: c,
+        yIdx: r,
+        rows: val,
+        xLabel: `${xStart}–${xEnd}`,
+        yLabel: `${yStart}–${yEnd}`,
+      });
+    }
+  }
+
+  return { cells, xTicks, yTicks, maxCellRows };
+}
 
 export const BivariateTab: React.FC<BivariateTabProps> = ({
   initialPair,
   onClearInitialPair,
+  onAskInChat,
   onShowToast,
 }) => {
-  const [xCol, setXCol] = useState(initialPair?.x ?? 'Rate_Typ_Grp_Cd');
-  const [yCol, setYCol] = useState(initialPair?.y ?? 'Total_Res_Rate');
-  const [splitBy, setSplitBy] = useState<string>('');
-  const [filterPeriod, setFilterPeriod] = useState('Last 12 months');
-  const [activeTargetSlot, setActiveTargetSlot] = useState<'x' | 'y'>('x');
+  // Top shared filter bar state
+  const [period, setPeriod] = useState<'all' | '12m' | 'h2_2025' | 'q1_2026'>('all');
+  const [startDate, setStartDate] = useState('2025-07-01');
+  const [endDate, setEndDate] = useState('2026-04-30');
+  const [chainFilter, setChainFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
 
-  // Adjust panel state
-  const [compareBy, setCompareBy] = useState('Auto');
-  const [showGroupDiff, setShowGroupDiff] = useState(true);
-  const [minGap, setMinGap] = useState('500');
-  const [minGroupSize, setMinGroupSize] = useState('30');
-  const [confidence, setConfidence] = useState('95%');
-  const [evidenceOpen, setEvidenceOpen] = useState(false);
+  // Column search & pair state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [xCol, setXCol] = useState(initialPair?.x || 'Nights_Qty');
+  const [yCol, setYCol] = useState(initialPair?.y || 'Total_Res_Rate');
+  const [splitBy, setSplitBy] = useState('Nothing');
+
+  // Suggested comparisons state
+  const [hideSuggestions, setHideSuggestions] = useState(false);
+  const [dismissedSuggestions, setDismissedSuggestions] = useState<string[]>([]);
+
+  // Right sidebar state
+  const [confidenceLevel, setConfidenceLevel] = useState<'90%' | '95%' | '99%'>('95%');
+  const [openAccordion, setOpenAccordion] = useState<string | null>(null);
+  const [hoveredCell, setHoveredCell] = useState<HeatmapCell | null>(null);
 
   useEffect(() => {
     if (initialPair) {
@@ -55,555 +165,766 @@ export const BivariateTab: React.FC<BivariateTabProps> = ({
     }
   }, [initialPair, onClearInitialPair]);
 
-  const analysis = useMemo(() => getBivariateAnalysis(xCol, yCol), [xCol, yCol]);
+  const handlePeriodChange = (val: 'all' | '12m' | 'h2_2025' | 'q1_2026') => {
+    setPeriod(val);
+    if (val === 'h2_2025') {
+      setStartDate('2025-07-01');
+      setEndDate('2025-12-31');
+    } else if (val === 'q1_2026') {
+      setStartDate('2026-01-01');
+      setEndDate('2026-04-30');
+    } else {
+      setStartDate('2025-07-01');
+      setEndDate('2026-04-30');
+    }
+  };
+
+  const filteredRowCount = useMemo(() => {
+    const base = 471720;
+    const periodScale = period === 'h2_2025' ? 0.61 : period === 'q1_2026' ? 0.39 : 1;
+    const scale =
+      periodScale * (CHAIN_SCALE[chainFilter] ?? 1) * (STATUS_SCALE[statusFilter] ?? 1);
+    return Math.max(1200, Math.round(base * scale));
+  }, [period, chainFilter, statusFilter]);
+
+  const groupedFields = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const matches = BIVARIATE_FIELDS.filter(
+      (f) => !q || f.name.toLowerCase().includes(q) || f.type.toLowerCase().includes(q)
+    );
+    return {
+      Numbers: matches.filter((f) => f.type === 'Number'),
+      Categories: matches.filter((f) => f.type === 'Category'),
+      Dates: matches.filter((f) => f.type === 'Date'),
+    };
+  }, [searchQuery]);
+
+  const allSuggestions = useMemo(() => {
+    const base = [
+      { x: 'Nights_Qty', y: 'Total_Res_Rate', label: 'Nights_Qty and Total_Res_Rate' },
+      ...SUGGESTED_PAIRS.filter((s) => !(s.x === 'Nights_Qty' && s.y === 'Total_Res_Rate')),
+    ].slice(0, 4);
+    return base.filter((s) => !dismissedSuggestions.includes(`${s.x}__${s.y}`));
+  }, [dismissedSuggestions]);
+
+  const result = useMemo(() => getBivariateAnalysis(xCol, yCol), [xCol, yCol]);
+
+  const heatmap = useMemo(() => {
+    if (result.pairType !== 'Number × Number' || !result.scatterPoints) return null;
+    const numericRows = Math.round(filteredRowCount * 0.708);
+    return buildHeatmapGrid(xCol, yCol, result.scatterPoints, numericRows);
+  }, [result, xCol, yCol, filteredRowCount]);
 
   const handleSwap = () => {
+    const prevX = xCol;
     setXCol(yCol);
-    setYCol(xCol);
+    setYCol(prevX);
   };
 
-  const handleDropOnSlot = (slot: 'x' | 'y', e: React.DragEvent) => {
-    e.preventDefault();
-    const fieldName = e.dataTransfer.getData('text/plain');
-    if (!fieldName) return;
-    if (slot === 'x') setXCol(fieldName);
-    else setYCol(fieldName);
+  const handleFieldClick = (fieldName: string) => {
+    if (fieldName === xCol) return;
+    setXCol(fieldName);
+    onShowToast(`Comparing ${fieldName} against ${yCol}`, 'info');
   };
 
-  const maxBox = useMemo(() => {
-    if (!analysis.boxGroups) return 100000;
-    return Math.max(...analysis.boxGroups.map((g) => g.max), 1);
-  }, [analysis.boxGroups]);
+  const fieldIcon = (type: 'Number' | 'Category' | 'Date') => {
+    if (type === 'Number') return <Hash className="w-3.5 h-3.5 text-[#667085] shrink-0" />;
+    if (type === 'Category') return <Tag className="w-3.5 h-3.5 text-[#667085] shrink-0" />;
+    return <Calendar className="w-3.5 h-3.5 text-[#667085] shrink-0" />;
+  };
+
+  const splitOptions = ['Nothing', 'Chain_NM', 'Rate_Typ_Grp_Cd', 'Channel_Cd', 'Res_Status_Cd'];
+
+  const displayedRowsCompared = useMemo(() => {
+    if (chainFilter === 'All' && statusFilter === 'All' && period === 'all') {
+      return result.rowsUsed;
+    }
+    return Math.round(filteredRowCount * 0.708).toLocaleString();
+  }, [result.rowsUsed, chainFilter, statusFilter, period, filteredRowCount]);
+
+  const strengthColor =
+    result.strength === 'Strong'
+      ? 'text-[#172B45]'
+      : result.strength === 'Moderate'
+        ? 'text-[#2568B2]'
+        : 'text-[#667085]';
 
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start">
-      {/* LEFT SIDEBAR: Field Selector (2 cols) */}
-      <aside
-        aria-label="Bivariate field selector"
-        className="rounded-xl border border-[#E5EAF0] bg-white p-3.5 xl:col-span-2"
-      >
-        <div className="mb-3">
-          <h2 className="text-[13px] font-semibold text-[#172B45]">Fields</h2>
-          <p className="text-[11px] text-[#667085]">Drag onto a slot or click to assign</p>
-        </div>
+    <div className="space-y-3">
+      {/* Shared Top Filter Bar */}
+      <div className="bg-white border border-[#E5EAF0] rounded-lg px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+        <div className="flex flex-wrap items-center gap-2 text-[12px]">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[#667085]">Period</span>
+            <select
+              aria-label="Period"
+              value={period}
+              onChange={(e) => handlePeriodChange(e.target.value as 'all' | '12m' | 'h2_2025' | 'q1_2026')}
+              className="border border-[#E5EAF0] rounded-md px-2 py-1 text-[12px] font-medium text-[#172B45] bg-white focus:outline-none focus:border-[#2568B2]"
+            >
+              <option value="all">All dates</option>
+              <option value="12m">Last 12 months</option>
+              <option value="h2_2025">Jul–Dec 2025</option>
+              <option value="q1_2026">Jan–Apr 2026</option>
+            </select>
+          </div>
 
-        <div className="mb-2.5 flex gap-1 rounded-lg bg-[#F5F7FA] p-1 text-[11px]">
+          <div className="flex items-center gap-1.5">
+            <input
+              type="date"
+              aria-label="Start date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="border border-[#E5EAF0] rounded-md px-2 py-1 text-[12px] text-[#172B45] bg-white focus:outline-none focus:border-[#2568B2]"
+            />
+            <span className="text-[#98A2B3]">to</span>
+            <input
+              type="date"
+              aria-label="End date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="border border-[#E5EAF0] rounded-md px-2 py-1 text-[12px] text-[#172B45] bg-white focus:outline-none focus:border-[#2568B2]"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-[#667085]">Chain</span>
+            <select
+              aria-label="Chain"
+              value={chainFilter}
+              onChange={(e) => setChainFilter(e.target.value)}
+              className="border border-[#E5EAF0] rounded-md px-2 py-1 text-[12px] font-medium text-[#172B45] bg-white focus:outline-none focus:border-[#2568B2]"
+            >
+              <option value="All">All</option>
+              <option value="Taj">Taj</option>
+              <option value="SeleQtions">SeleQtions</option>
+              <option value="Vivanta">Vivanta</option>
+              <option value="Ginger">Ginger</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-[#667085]">Status</span>
+            <select
+              aria-label="Status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="border border-[#E5EAF0] rounded-md px-2 py-1 text-[12px] font-medium text-[#172B45] bg-white focus:outline-none focus:border-[#2568B2]"
+            >
+              <option value="All">All</option>
+              <option value="Reserved">Reserved</option>
+              <option value="Cancelled">Cancelled</option>
+              <option value="Checked Out">Checked Out</option>
+            </select>
+          </div>
+
           <button
             type="button"
-            onClick={() => setActiveTargetSlot('x')}
-            className={`flex-1 rounded px-2 py-1 font-medium ${
-              activeTargetSlot === 'x' ? 'bg-white text-[#2568B2] shadow-sm' : 'text-[#667085]'
-            }`}
+            onClick={() => setShowMoreFilters((v) => !v)}
+            className="inline-flex items-center gap-1 text-[12px] font-medium text-[#2568B2] hover:text-[#1D5494] px-1.5 py-1 rounded hover:bg-[#F5F7FA] transition-colors"
           >
-            Set Compare
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTargetSlot('y')}
-            className={`flex-1 rounded px-2 py-1 font-medium ${
-              activeTargetSlot === 'y' ? 'bg-white text-[#2568B2] shadow-sm' : 'text-[#667085]'
-            }`}
-          >
-            Set Against
+            <Filter className="w-3 h-3" />
+            More filters
+            <ChevronDown className={`w-3 h-3 transition-transform ${showMoreFilters ? 'rotate-180' : ''}`} />
           </button>
         </div>
 
-        {(['Number', 'Category', 'Date'] as const).map((groupType) => {
-          const groupFields = BIVARIATE_FIELDS.filter((f) => f.type === groupType);
-          return (
-            <div key={groupType} className="mb-3 last:mb-0">
-              <div className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-[#98A2B3]">
-                {groupType === 'Number' ? 'Numbers' : groupType === 'Category' ? 'Categories' : 'Dates'}
+        <div className="text-[12px] text-[#667085] font-medium tabular-nums">
+          <span className="text-[#172B45] font-semibold">{filteredRowCount.toLocaleString()}</span> rows
+        </div>
+      </div>
+
+      {showMoreFilters && (
+        <div className="bg-white border border-[#E5EAF0] rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+          <div className="flex flex-wrap items-center gap-3 text-[#667085]">
+            <span>Dataset: <strong className="text-[#172B45]">IHCL_REDUCED.csv</strong></span>
+            <span>·</span>
+            <span>Time Reference: <strong className="text-[#172B45]">Arrival_Dt</strong></span>
+            <span>·</span>
+            <span>Confidence: <strong className="text-[#172B45]">{confidenceLevel}</strong></span>
+          </div>
+          {(chainFilter !== 'All' || statusFilter !== 'All' || period !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setChainFilter('All');
+                setStatusFilter('All');
+                handlePeriodChange('all');
+              }}
+              className="text-[#2568B2] hover:underline font-medium"
+            >
+              Reset filters
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Main 3-Column Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Left Sidebar: Column Selector */}
+        <aside className="lg:col-span-2 bg-white border border-[#E5EAF0] rounded-lg shadow-[0_1px_2px_rgba(16,24,40,0.03)] overflow-hidden">
+          <div className="p-2.5 border-b border-[#E5EAF0]">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#98A2B3] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search columns"
+                className="w-full pl-8 pr-2.5 py-1.5 text-[12px] border border-[#E5EAF0] rounded-md bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#2568B2] text-[#172B45] placeholder:text-[#98A2B3]"
+              />
+            </div>
+          </div>
+
+          <div className="max-h-[600px] overflow-y-auto p-2 space-y-3">
+            {(['Numbers', 'Categories', 'Dates'] as const).map((group) => {
+              const items = groupedFields[group];
+              if (items.length === 0) return null;
+              return (
+                <div key={group}>
+                  <p className="px-2 mb-1 text-[11px] font-semibold text-[#98A2B3]">
+                    {group}
+                  </p>
+                  <div className="space-y-0.5">
+                    {items.map((field) => {
+                      const isCompare = xCol === field.name;
+                      const isAgainst = yCol === field.name;
+                      const isSelected = isCompare || isAgainst;
+                      return (
+                        <button
+                          key={field.name}
+                          type="button"
+                          onClick={() => handleFieldClick(field.name)}
+                          className={`w-full text-left px-2 py-1.5 rounded-md transition-colors flex items-start gap-2 ${
+                            isSelected
+                              ? 'bg-[#EFF6FF] text-[#172B45]'
+                              : 'hover:bg-[#F5F7FA] text-[#172B45]'
+                          }`}
+                        >
+                          <span className="mt-0.5">{fieldIcon(field.type)}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[12px] font-medium truncate">
+                              {field.name}
+                            </span>
+                            <span className="block text-[11px] text-[#667085] truncate">
+                              {FIELD_SHORT_META[field.name] ?? field.type}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </aside>
+
+        {/* Center Main Area */}
+        <section className="lg:col-span-7 space-y-3">
+          {/* Suggested comparisons strip */}
+          {!hideSuggestions && allSuggestions.length > 0 ? (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-medium text-[#667085]">
+                  Suggested comparisons
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHideSuggestions(true)}
+                  className="text-[11px] font-medium text-[#667085] hover:text-[#172B45]"
+                >
+                  Hide all
+                </button>
               </div>
-              <div className="space-y-1">
-                {groupFields.map((field) => {
-                  const isUsed = field.name === xCol || field.name === yCol;
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {allSuggestions.map((pair) => {
+                  const isActive =
+                    (xCol === pair.x && yCol === pair.y) ||
+                    (xCol === pair.y && yCol === pair.x);
+                  const key = `${pair.x}__${pair.y}`;
                   return (
-                    <button
-                      key={field.name}
-                      type="button"
-                      draggable
-                      onDragStart={(e) => e.dataTransfer.setData('text/plain', field.name)}
-                      onClick={() => {
-                        if (activeTargetSlot === 'x') setXCol(field.name);
-                        else setYCol(field.name);
-                      }}
-                      className={`flex w-full items-center justify-between gap-1.5 rounded-lg border px-2 py-1.5 text-left text-[12px] transition-colors ${
-                        isUsed
-                          ? 'border-[#2568B2]/40 bg-[#EBF3FB]/60 text-[#2568B2]'
-                          : 'border-[#E5EAF0] bg-white text-[#172B45] hover:bg-[#F5F7FA]'
+                    <div
+                      key={key}
+                      className={`relative group rounded-lg border px-3 py-2 transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-white border-[#2568B2] shadow-[0_1px_2px_rgba(37,104,178,0.12)]'
+                          : 'bg-white border-[#E5EAF0] hover:border-[#C7D4E5]'
                       }`}
+                      onClick={() => {
+                        setXCol(pair.x);
+                        setYCol(pair.y);
+                      }}
                     >
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <GripVertical className="h-3 w-3 shrink-0 text-[#98A2B3]" aria-hidden="true" />
-                        <span className="truncate font-mono text-[11px] font-medium">
-                          {field.name}
-                        </span>
-                      </span>
-                      <span
-                        className={`shrink-0 rounded border px-1 py-0.5 text-[9px] font-semibold leading-none ${FIELD_TYPE_BADGE[field.type]}`}
+                      <button
+                        type="button"
+                        aria-label={`Dismiss ${pair.y} and ${pair.x}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDismissedSuggestions((prev) => [...prev, key]);
+                        }}
+                        className="absolute top-1.5 right-1.5 text-[#98A2B3] hover:text-[#172B45] p-0.5 rounded"
                       >
-                        {field.type[0]}
-                      </span>
-                    </button>
+                        <X className="w-3 h-3" />
+                      </button>
+                      <p className="text-[12px] font-semibold text-[#172B45] pr-4 truncate">
+                        {pair.y}
+                      </p>
+                      <p className="text-[11px] text-[#667085] truncate">
+                        and {pair.x}
+                      </p>
+                    </div>
                   );
                 })}
               </div>
             </div>
-          );
-        })}
-      </aside>
+          ) : (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setHideSuggestions(false);
+                  setDismissedSuggestions([]);
+                }}
+                className="text-[11px] font-medium text-[#2568B2] hover:underline"
+              >
+                Show suggested comparisons
+              </button>
+            </div>
+          )}
 
-      {/* CENTER: Comparison Toolbar + Results + Visualization (7 cols) */}
-      <div className="min-w-0 space-y-4 xl:col-span-7">
-        {/* C. Comparison Toolbar */}
-        <section className="rounded-xl border border-[#E5EAF0] bg-white p-4">
-          <div className="flex flex-wrap items-end gap-2.5">
-            <div
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => handleDropOnSlot('x', e)}
-              className="min-w-[155px] flex-1"
-            >
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#667085]">
-                Compare
-                <select
-                  value={xCol}
-                  onChange={(e) => setXCol(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 font-mono text-[12px] font-semibold text-[#172B45]"
-                >
-                  {BIVARIATE_FIELDS.map((f) => (
-                    <option key={f.name} value={f.name}>
-                      {f.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+          {/* Pair Selector Bar */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 bg-white border border-[#E5EAF0] rounded-lg px-2.5 py-1.5 text-[12px]">
+              <Hash className="w-3.5 h-3.5 text-[#667085]" />
+              <span className="text-[#667085]">Compare</span>
+              <select
+                aria-label="Compare column"
+                value={xCol}
+                onChange={(e) => setXCol(e.target.value)}
+                className="font-semibold text-[#172B45] bg-transparent focus:outline-none cursor-pointer"
+              >
+                {BIVARIATE_FIELDS.map((f) => (
+                  <option key={f.name} value={f.name}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <button
               type="button"
               onClick={handleSwap}
-              title="Swap variables"
-              aria-label="Swap Compare and Against variables"
-              className="mb-0.5 rounded-lg border border-[#E5EAF0] bg-white p-2 text-[#667085] hover:bg-[#F5F7FA] hover:text-[#2568B2]"
+              title="Swap Compare and Against"
+              aria-label="Swap Compare and Against"
+              className="p-1.5 rounded-lg border border-[#E5EAF0] bg-white text-[#667085] hover:text-[#2568B2] hover:border-[#2568B2] transition-colors"
             >
-              <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <ArrowLeftRight className="w-3.5 h-3.5" />
             </button>
 
-            <div
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => handleDropOnSlot('y', e)}
-              className="min-w-[155px] flex-1"
-            >
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#667085]">
-                Against
-                <select
-                  value={yCol}
-                  onChange={(e) => setYCol(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 font-mono text-[12px] font-semibold text-[#172B45]"
-                >
-                  {BIVARIATE_FIELDS.map((f) => (
-                    <option key={f.name} value={f.name}>
-                      {f.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <div className="inline-flex items-center gap-1.5 bg-white border border-[#E5EAF0] rounded-lg px-2.5 py-1.5 text-[12px]">
+              <Hash className="w-3.5 h-3.5 text-[#667085]" />
+              <span className="text-[#667085]">Against</span>
+              <select
+                aria-label="Against column"
+                value={yCol}
+                onChange={(e) => setYCol(e.target.value)}
+                className="font-semibold text-[#172B45] bg-transparent focus:outline-none cursor-pointer"
+              >
+                {BIVARIATE_FIELDS.map((f) => (
+                  <option key={f.name} value={f.name}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <label className="min-w-[120px]">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#667085]">
-                Split by
-              </span>
+            <div className="inline-flex items-center gap-1.5 bg-white border border-[#E5EAF0] rounded-lg px-2.5 py-1.5 text-[12px]">
+              <span className="text-[#667085]">Split by</span>
               <select
+                aria-label="Split by"
                 value={splitBy}
                 onChange={(e) => setSplitBy(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-[12px] font-medium text-[#172B45]"
+                className="font-semibold text-[#172B45] bg-transparent focus:outline-none cursor-pointer"
               >
-                <option value="">+ Add a field</option>
-                <option value="Chain_NM">Chain_NM</option>
-                <option value="Channel_Cd">Channel_Cd</option>
+                {splitOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
               </select>
-            </label>
-
-            <label className="min-w-[125px]">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#667085]">
-                Filter
-              </span>
-              <select
-                value={filterPeriod}
-                onChange={(e) => setFilterPeriod(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-[12px] font-medium text-[#172B45]"
-              >
-                <option value="Last 12 months">Last 12 months</option>
-                <option value="Jul 2025 – Dec 2025">Jul 2025 – Dec 2025</option>
-                <option value="Jan 2026 – Apr 2026">Jan 2026 – Apr 2026</option>
-              </select>
-            </label>
-
-            <button
-              type="button"
-              onClick={() => onShowToast(`Analyzed ${xCol} × ${yCol} (${filterPeriod}).`, 'success')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2568B2] px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-[#1E5696]"
-            >
-              <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Analyse pair</span>
-            </button>
-          </div>
-
-          {/* Suggested Comparisons */}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#F2F4F7] pt-3">
-            <span className="text-[11px] font-medium text-[#667085]">Suggested:</span>
-            {SUGGESTED_PAIRS.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                onClick={() => {
-                  setXCol(p.x);
-                  setYCol(p.y);
-                }}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                  xCol === p.x && yCol === p.y
-                    ? 'border-[#2568B2] bg-[#EBF3FB] text-[#2568B2]'
-                    : 'border-[#E5EAF0] bg-[#F5F7FA] text-[#172B45] hover:border-[#2568B2]/40'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* D. Analysis Result Card */}
-        <section className="rounded-xl border border-[#E5EAF0] bg-white p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="rounded-md bg-[#EBF3FB] px-2.5 py-0.5 text-[11px] font-semibold text-[#2568B2]">
-                {analysis.pairType}
-              </span>
-              <span className="inline-flex items-center gap-1 text-[12px] text-[#667085]">
-                Method: <strong className="text-[#172B45]">{analysis.method}</strong>
-                <Tooltip text={analysis.methodTooltip} label="Explain statistical method" />
-              </span>
             </div>
-            {splitBy && (
-              <span className="rounded bg-[#EBF9FC] px-2 py-0.5 text-[11px] font-medium text-[#0E7490]">
-                Split by {splitBy}
-              </span>
-            )}
           </div>
 
-          <p className="mt-2.5 text-[15px] font-semibold leading-snug text-[#172B45]">
-            {analysis.finding}
-          </p>
-
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2">
-              <div className="text-[11px] text-[#667085]">Strength</div>
-              <div className="mt-0.5 text-[15px] font-bold text-[#2568B2]">{analysis.strength}</div>
+          {/* Result + Visualization Card */}
+          <div className="bg-white border border-[#E5EAF0] rounded-lg p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-4">
+            {/* Plain-English headline & sub-line */}
+            <div>
+              <p className="text-[14px] font-medium text-[#172B45] leading-snug">
+                {result.finding}
+              </p>
+              <p className="text-[12px] text-[#667085] mt-1">
+                {result.groupDiffSummary}
+                {splitBy !== 'Nothing' && ` · Split by ${splitBy}`}
+              </p>
             </div>
-            <div className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2">
-              <div className="text-[11px] text-[#667085]">{analysis.measureLabel}</div>
-              <div className="mt-0.5 text-[15px] font-bold text-[#172B45] tabular-nums">
-                {analysis.measureValue}
+
+            {/* 4 Inline Stats */}
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-2 pt-1 pb-2 border-b border-[#E5EAF0]">
+              <div>
+                <p className="text-[11px] text-[#667085]">Link</p>
+                <p className={`text-[13px] font-semibold ${strengthColor}`}>{result.strength}</p>
+              </div>
+              <div>
+                <p className="text-[11px] text-[#667085]">Strength</p>
+                <p className="text-[13px] font-semibold text-[#172B45] tabular-nums">
+                  {result.measureValue}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-[#667085]">Could it be chance?</p>
+                <p className="text-[13px] font-semibold text-[#172B45]">
+                  {result.pValueLabel}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-[#667085]">Rows compared</p>
+                <p className="text-[13px] font-semibold text-[#172B45] tabular-nums">
+                  {displayedRowsCompared}
+                </p>
               </div>
             </div>
-            <div className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2">
-              <div className="text-[11px] text-[#667085]">Could it be chance?</div>
-              <div className="mt-0.5 text-[14px] font-semibold text-[#027A48]">
-                {analysis.pValueLabel}
-              </div>
-            </div>
-            <div className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2">
-              <div className="text-[11px] text-[#667085]">Rows used</div>
-              <div className="mt-0.5 text-[15px] font-bold text-[#172B45] tabular-nums">
-                {analysis.rowsUsed}
-              </div>
-            </div>
-          </div>
-        </section>
 
-        {/* E. Adaptive Main Visualization */}
-        <section className="rounded-xl border border-[#E5EAF0] bg-white p-5">
-          <h3 className="mb-3 text-[15px] font-semibold text-[#172B45]">
-            {xCol} × {yCol} Distribution
-          </h3>
+            {/* Chart Title */}
+            <div>
+              <h3 className="text-[13px] font-semibold text-[#172B45]">
+                {yCol} against {xCol}
+              </h3>
+            </div>
 
-          {/* Category × Number -> Box Plot */}
-          {analysis.boxGroups && (
-            <div className="space-y-3">
-              {analysis.boxGroups.map((g) => (
-                <div key={g.group} className="space-y-1">
-                  <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-semibold text-[#172B45]">
-                      {g.group}{' '}
-                      <span className="font-normal text-[#98A2B3]">({g.count} rows)</span>
-                    </span>
-                    <span className="font-medium text-[#2568B2] tabular-nums">
-                      Median: ₹{g.median.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="relative flex h-7 items-center rounded-md bg-[#F5F7FA] px-3">
-                    <div className="relative h-0.5 w-full bg-[#CBD5E1]">
-                      <div
-                        className="absolute top-1/2 h-0.5 -translate-y-1/2 bg-[#667085]"
-                        style={{
-                          left: `${(g.min / maxBox) * 100}%`,
-                          width: `${((g.max - g.min) / maxBox) * 100}%`,
-                        }}
-                      />
-                      <div
-                        className="absolute top-1/2 h-4 -translate-y-1/2 rounded border border-[#2568B2] bg-[#EBF3FB]"
-                        style={{
-                          left: `${(g.q1 / maxBox) * 100}%`,
-                          width: `${Math.max(6, ((g.q3 - g.q1) / maxBox) * 100)}%`,
-                        }}
-                      />
-                      <div
-                        className="absolute top-1/2 h-5 w-0.5 -translate-y-1/2 bg-[#2568B2]"
-                        style={{ left: `${(g.median / maxBox) * 100}%` }}
-                      />
-                    </div>
+            {/* Visualization 1: Number x Number (2D Binned Density Heatmap matching Screenshot 3) */}
+            {result.pairType === 'Number × Number' && heatmap && (
+              <div className="space-y-3">
+                {/* Rows color legend bar */}
+                <div className="flex flex-col items-start gap-1 pl-12">
+                  <span className="text-[11px] font-semibold text-[#172B45]">Rows</span>
+                  <div className="w-40 h-2.5 rounded-sm bg-gradient-to-r from-[#EFF6FF] via-[#60A5FA] to-[#2568B2] border border-[#E5EAF0]" />
+                  <div className="w-40 flex items-center justify-between text-[10px] text-[#667085] tabular-nums">
+                    <span>{Math.round(heatmap.maxCellRows * 0.2).toLocaleString()}</span>
+                    <span>{heatmap.maxCellRows.toLocaleString()}</span>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
 
-          {/* Number × Number -> Scatter Plot */}
-          {analysis.scatterPoints && (
-            <div className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA]/50 p-3">
-              <svg viewBox="0 0 500 180" className="h-[180px] w-full" role="img" aria-label="Scatter plot">
-                <line x1="40" y1="150" x2="480" y2="150" stroke="#CBD5E1" />
-                <line x1="40" y1="15" x2="40" y2="150" stroke="#CBD5E1" />
-                {analysis.scatterPoints.map((pt, idx) => {
-                  const maxX = Math.max(...analysis.scatterPoints!.map((p) => p.x), 1);
-                  const maxY = Math.max(...analysis.scatterPoints!.map((p) => p.y), 1);
-                  const cx = 50 + (pt.x / maxX) * 410;
-                  const cy = 140 - (pt.y / maxY) * 115;
+                {/* Heatmap grid */}
+                <div className="relative pl-12 pr-2">
+                  <div className="text-[11px] text-[#667085] mb-1.5">{yCol}</div>
+                  <div className="flex gap-2">
+                    {/* Y-axis ticks */}
+                    <div className="flex flex-col justify-between text-[10px] text-[#667085] tabular-nums py-1 -ml-12 w-10 text-right">
+                      {heatmap.yTicks.map((t) => (
+                        <span key={t}>{t}</span>
+                      ))}
+                    </div>
+
+                    {/* Grid cells (6 rows x 10 cols, rendered top-to-bottom) */}
+                    <div className="flex-1 border-b border-l border-[#E5EAF0] bg-[#FAFCFF]">
+                      <div className="grid grid-cols-10 gap-px bg-[#F1F5F9]">
+                        {[5, 4, 3, 2, 1, 0].map((rIdx) =>
+                          Array.from({ length: 10 }, (_, cIdx) => {
+                            const cell = heatmap.cells.find(
+                              (item) => item.yIdx === rIdx && item.xIdx === cIdx
+                            );
+                            const ratio = cell ? cell.rows / heatmap.maxCellRows : 0;
+                            const bg =
+                              ratio === 0
+                                ? '#FFFFFF'
+                                : ratio < 0.2
+                                  ? '#EFF6FF'
+                                  : ratio < 0.45
+                                    ? '#BFDBFE'
+                                    : ratio < 0.75
+                                      ? '#60A5FA'
+                                      : '#2568B2';
+                            return (
+                              <div
+                                key={`${rIdx}-${cIdx}`}
+                                onMouseEnter={() => cell && setHoveredCell(cell)}
+                                onMouseLeave={() => setHoveredCell(null)}
+                                className="h-9 transition-opacity hover:opacity-85 cursor-crosshair"
+                                style={{ backgroundColor: bg }}
+                                title={
+                                  cell && cell.rows > 0
+                                    ? `${xCol}: ${cell.xLabel} | ${yCol}: ${cell.yLabel} — ${cell.rows.toLocaleString()} rows`
+                                    : '0 rows'
+                                }
+                              />
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* X-axis ticks */}
+                  <div className="flex justify-between text-[10px] text-[#667085] tabular-nums pt-1.5">
+                    {heatmap.xTicks.map((t) => (
+                      <span key={t}>{t}</span>
+                    ))}
+                  </div>
+                  <div className="text-[11px] text-[#667085] mt-1">{xCol}</div>
+
+                  {hoveredCell && hoveredCell.rows > 0 && (
+                    <div className="mt-2 inline-flex items-center gap-2 text-[11px] bg-[#F8FAFC] border border-[#E5EAF0] rounded px-2.5 py-1 text-[#172B45]">
+                      <span className="font-medium">{xCol}:</span> {hoveredCell.xLabel}
+                      <span className="text-[#98A2B3]">·</span>
+                      <span className="font-medium">{yCol}:</span> {hoveredCell.yLabel}
+                      <span className="text-[#98A2B3]">·</span>
+                      <span className="font-semibold text-[#2568B2]">
+                        {hoveredCell.rows.toLocaleString()} rows
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Visualization 2: Category x Number (Box-and-Whisker Comparison) */}
+            {result.pairType === 'Category × Number' && result.boxGroups && (
+              <div className="space-y-3 pt-1">
+                {result.boxGroups.map((g) => {
+                  const maxScale = Math.max(...result.boxGroups!.map((b) => b.max));
+                  const leftPct = (g.min / maxScale) * 100;
+                  const widthPct = ((g.max - g.min) / maxScale) * 100;
+                  const q1Pct = (g.q1 / maxScale) * 100;
+                  const q3Width = ((g.q3 - g.q1) / maxScale) * 100;
+                  const medPct = (g.median / maxScale) * 100;
                   return (
-                    <circle
-                      key={idx}
-                      cx={cx}
-                      cy={cy}
-                      r="5"
-                      fill="#2568B2"
-                      fillOpacity="0.8"
-                    />
+                    <div key={g.group} className="grid grid-cols-12 items-center gap-3 text-[12px]">
+                      <div className="col-span-3 truncate font-medium text-[#172B45]">
+                        {g.group}
+                        <span className="block text-[10px] text-[#98A2B3] font-normal">
+                          {g.count} rows
+                        </span>
+                      </div>
+                      <div className="col-span-7 relative h-7 flex items-center">
+                        <div className="w-full h-px bg-[#E5EAF0]" />
+                        <div
+                          className="absolute h-0.5 bg-[#667085]"
+                          style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                        />
+                        <div
+                          className="absolute h-4 bg-[#93C5FD]/60 border border-[#2568B2] rounded-sm"
+                          style={{ left: `${q1Pct}%`, width: `${Math.max(2, q3Width)}%` }}
+                        />
+                        <div
+                          className="absolute h-5 w-0.5 bg-[#172B45]"
+                          style={{ left: `${medPct}%` }}
+                        />
+                      </div>
+                      <div className="col-span-2 text-right font-semibold text-[#172B45] tabular-nums">
+                        ₹{g.median.toLocaleString()}
+                      </div>
+                    </div>
                   );
                 })}
-              </svg>
-            </div>
-          )}
+              </div>
+            )}
 
-          {/* Category × Category -> Stacked Bar Comparison */}
-          {analysis.stackedGroups && (
-            <div className="space-y-3">
-              {analysis.stackedGroups.map((sg) => (
-                <div key={sg.group} className="space-y-1 text-[12px]">
-                  <div className="flex justify-between">
-                    <span className="font-semibold text-[#172B45]">{sg.group}</span>
-                    <span className="text-[#667085] tabular-nums">
-                      {sg.primaryLabel}: {sg.primaryPct}% · {sg.secondaryLabel}: {sg.secondaryPct}%
-                    </span>
-                  </div>
-                  <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#F2F4F7]">
-                    <div className="bg-[#2568B2]" style={{ width: `${sg.primaryPct}%` }} />
-                    <div className="bg-[#F79009]" style={{ width: `${sg.secondaryPct}%` }} />
-                  </div>
+            {/* Visualization 3: Category x Category (100% Stacked Bars) */}
+            {result.pairType === 'Category × Category' && result.stackedGroups && (
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center gap-4 text-[11px] text-[#667085]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#2568B2]" />
+                    {result.stackedGroups[0]?.primaryLabel}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#4FC6DF]" />
+                    {result.stackedGroups[0]?.secondaryLabel}
+                  </span>
                 </div>
-              ))}
-            </div>
-          )}
-
-          {/* Date × Number -> Time-based Comparison */}
-          {analysis.timePoints && (
-            <div className="space-y-2">
-              {analysis.timePoints.map((tp) => {
-                const maxVal = Math.max(...analysis.timePoints!.map((t) => t.value), 1);
-                return (
-                  <div key={tp.label} className="flex items-center gap-3 text-[12px]">
-                    <span className="w-16 text-[#667085]">{tp.label}</span>
-                    <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#F2F4F7]">
+                {result.stackedGroups.map((g) => (
+                  <div key={g.group} className="space-y-1">
+                    <div className="flex items-center justify-between text-[12px]">
+                      <span className="font-medium text-[#172B45]">{g.group}</span>
+                      <span className="text-[#667085] tabular-nums">
+                        {g.primaryPct}% / {g.secondaryPct}%
+                      </span>
+                    </div>
+                    <div className="w-full h-3 rounded-full overflow-hidden flex bg-[#F1F5F9]">
                       <div
-                        className="h-full rounded-full bg-[#4FC6DF]"
-                        style={{ width: `${(tp.value / maxVal) * 100}%` }}
+                        className="bg-[#2568B2] h-full"
+                        style={{ width: `${g.primaryPct}%` }}
+                      />
+                      <div
+                        className="bg-[#4FC6DF] h-full"
+                        style={{ width: `${g.secondaryPct}%` }}
                       />
                     </div>
-                    <span className="w-16 text-right font-semibold text-[#172B45] tabular-nums">
-                      ₹{tp.value.toLocaleString()}
-                    </span>
                   </div>
-                );
-              })}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
 
-          {/* G. Supporting Insights & Actions */}
-          {showGroupDiff && (
-            <div className="mt-4 rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] p-3.5 text-[12px]">
-              <div className="font-semibold text-[#172B45]">Which groups differ from which?</div>
-              <p className="mt-0.5 text-[#667085]">{analysis.groupDiffSummary}</p>
-              <p className="mt-1 text-[11px] text-[#98A2B3]">{analysis.notes}</p>
-            </div>
-          )}
-
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EAF0] pt-3 text-[12px]">
-            <span className="text-[#98A2B3]">
-              Settings: {compareBy} · Confidence {confidence} · Min group {minGroupSize}
-            </span>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setEvidenceOpen(true)}
-                className="rounded-lg border border-[#E5EAF0] px-3 py-1 font-medium text-[#172B45] hover:bg-[#F5F7FA]"
-              >
-                View evidence
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onShowToast(`Sent ${xCol} × ${yCol} finding to Root Cause Analysis.`, 'info')
-                }
-                className="rounded-lg border border-[#E5EAF0] px-3 py-1 font-medium text-[#172B45] hover:bg-[#F5F7FA]"
-              >
-                Send to RCA
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onShowToast(`Hypothesis test queued for ${xCol} × ${yCol} (${confidence}).`, 'info')
-                }
-                className="inline-flex items-center gap-1 rounded-lg bg-[#EBF3FB] px-3 py-1 font-medium text-[#2568B2] hover:bg-[#2568B2] hover:text-white"
-              >
-                <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Test a hypothesis</span>
-              </button>
-            </div>
+            {/* Visualization 4: Date x Number (Time-series line chart) */}
+            {result.pairType === 'Date × Number' && result.timePoints && (
+              <div className="pt-2">
+                <div className="h-44 flex items-end gap-2 border-b border-l border-[#E5EAF0] px-3 pb-2">
+                  {result.timePoints.map((pt) => {
+                    const maxV = Math.max(...result.timePoints!.map((p) => p.value));
+                    const minV = Math.min(...result.timePoints!.map((p) => p.value)) * 0.9;
+                    const pct = ((pt.value - minV) / Math.max(1, maxV - minV)) * 100;
+                    return (
+                      <div key={pt.label} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+                        <span className="text-[10px] text-[#667085] tabular-nums">
+                          ₹{Math.round(pt.value / 1000)}K
+                        </span>
+                        <div
+                          className="w-full max-w-[28px] bg-[#2568B2]/85 hover:bg-[#2568B2] rounded-t transition-colors"
+                          style={{ height: `${Math.max(18, pct)}%` }}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="flex justify-between px-3 pt-1.5 text-[10px] text-[#667085]">
+                  {result.timePoints.map((pt) => (
+                    <span key={pt.label}>{pt.label}</span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </section>
+
+        {/* Right Sidebar: Adjust this analysis + Worth noting */}
+        <aside className="lg:col-span-3 space-y-3">
+          {/* Card 1: Adjust this analysis */}
+          <div className="bg-white border border-[#E5EAF0] rounded-lg p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-3">
+            <h3 className="text-[13px] font-semibold text-[#172B45]">
+              Adjust this analysis
+            </h3>
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold text-[#98A2B3] uppercase tracking-wider">
+                Calculation
+              </p>
+              <p className="text-[12px] font-medium text-[#172B45]">
+                Confidence level
+              </p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['90%', '95%', '99%'] as const).map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => {
+                      setConfidenceLevel(lvl);
+                      onShowToast(`Confidence level set to ${lvl}`, 'info');
+                    }}
+                    className={`py-1.5 rounded-md text-[12px] font-medium border transition-colors ${
+                      confidenceLevel === lvl
+                        ? 'bg-[#EFF6FF] border-[#2568B2] text-[#2568B2]'
+                        : 'bg-white border-[#E5EAF0] text-[#667085] hover:text-[#172B45]'
+                    }`}
+                  >
+                    {lvl}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-[#667085] leading-relaxed">
+                How sure a difference must be before it counts as one.
+              </p>
+            </div>
+          </div>
+
+          {/* Card 2: Worth noting */}
+          <div className="bg-white border border-[#E5EAF0] rounded-lg p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-3">
+            <h3 className="text-[13px] font-semibold text-[#172B45]">
+              Worth noting
+            </h3>
+            <p className="text-[12px] text-[#667085] leading-relaxed">
+              Correlation measures association in these rows, not cause: a third column could move both{' '}
+              <span className="text-[#172B45] font-medium">{xCol}</span> and{' '}
+              <span className="text-[#172B45] font-medium">{yCol}</span>, or one could be calculated from the other.
+            </p>
+
+            <div className="space-y-1.5 pt-1 border-t border-[#E5EAF0]">
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setOpenAccordion((v) => (v === 'worked' ? null : 'worked'))}
+                  className="w-full flex items-center gap-1.5 py-1 text-[12px] font-medium text-[#172B45] hover:text-[#2568B2]"
+                >
+                  <ChevronRight
+                    className={`w-3.5 h-3.5 text-[#667085] transition-transform ${
+                      openAccordion === 'worked' ? 'rotate-90' : ''
+                    }`}
+                  />
+                  How this was worked out
+                </button>
+                {openAccordion === 'worked' && (
+                  <p className="pl-5 pb-1 text-[11px] text-[#667085] leading-relaxed">
+                    {result.method}: {result.methodTooltip}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setOpenAccordion((v) => (v === 'math' ? null : 'math'))}
+                  className="w-full flex items-center gap-1.5 py-1 text-[12px] font-medium text-[#172B45] hover:text-[#2568B2]"
+                >
+                  <Sigma className="w-3.5 h-3.5 text-[#667085]" />
+                  See the math
+                </button>
+                {openAccordion === 'math' && (
+                  <div className="pl-5 pb-1 text-[11px] text-[#667085] space-y-0.5">
+                    <p>
+                      {result.measureLabel} = <strong className="text-[#172B45]">{result.measureValue}</strong> ({confidenceLevel} CI)
+                    </p>
+                    <p>{result.notes}</p>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setOpenAccordion((v) => (v === 'mean' ? null : 'mean'))}
+                  className="w-full flex items-center gap-1.5 py-1 text-[12px] font-medium text-[#172B45] hover:text-[#2568B2]"
+                >
+                  <ChevronRight
+                    className={`w-3.5 h-3.5 text-[#667085] transition-transform ${
+                      openAccordion === 'mean' ? 'rotate-90' : ''
+                    }`}
+                  />
+                  What the numbers mean
+                </button>
+                {openAccordion === 'mean' && (
+                  <p className="pl-5 pb-1 text-[11px] text-[#667085] leading-relaxed">
+                    Strength ({result.measureValue}) indicates a {result.strength.toLowerCase()} relationship across {displayedRowsCompared} rows; chance likelihood is {result.pValueLabel.toLowerCase()}.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-[#E5EAF0]">
+              <button
+                type="button"
+                onClick={() =>
+                  onAskInChat?.(
+                    `Explain the relationship between ${xCol} and ${yCol} (${result.measureLabel} = ${result.measureValue}) in the IHCL dataset.`
+                  )
+                }
+                className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#2568B2] hover:text-[#1D5494]"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                Ask in chat
+              </button>
+            </div>
+          </div>
+        </aside>
       </div>
-
-      {/* RIGHT SIDEBAR: How this was worked out + Adjust (3 cols) */}
-      <aside
-        aria-label="Methodology and configuration"
-        className="space-y-4 rounded-xl border border-[#E5EAF0] bg-white p-4 xl:col-span-3"
-      >
-        <div>
-          <h2 className="text-[14px] font-semibold text-[#172B45]">How this was worked out</h2>
-          <ol className="mt-3 space-y-2.5 text-[12px]">
-            {[
-              { title: 'Read the pair', detail: analysis.pairType },
-              { title: 'Picked the method', detail: analysis.method },
-              { title: 'Checked the data fits', detail: 'Blanks dropped, groups large enough' },
-              { title: 'Ran it on all rows', detail: `${analysis.rowsUsed} rows · 2.4s` },
-            ].map((s) => (
-              <li key={s.title} className="flex items-start gap-2">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#12B76A]" aria-hidden="true" />
-                <div>
-                  <div className="font-medium text-[#172B45]">{s.title}</div>
-                  <div className="text-[11px] text-[#667085]">{s.detail}</div>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-
-        <div className="border-t border-[#E5EAF0] pt-4">
-          <h3 className="text-[13px] font-semibold text-[#172B45]">Adjust</h3>
-          <div className="mt-2.5 space-y-2.5 text-[12px]">
-            <label className="flex items-center justify-between gap-2">
-              <span className="text-[#667085]">Compare by</span>
-              <select
-                value={compareBy}
-                onChange={(e) => setCompareBy(e.target.value)}
-                className="rounded border border-[#E5EAF0] bg-[#F5F7FA] px-2 py-1 text-[12px] font-medium text-[#172B45]"
-              >
-                <option value="Auto">Auto</option>
-                <option value="Median">Median</option>
-                <option value="Mean">Mean</option>
-              </select>
-            </label>
-
-            <label className="flex items-center justify-between gap-2">
-              <span className="text-[#667085]">Show which groups differ</span>
-              <input
-                type="checkbox"
-                checked={showGroupDiff}
-                onChange={(e) => setShowGroupDiff(e.target.checked)}
-              />
-            </label>
-
-            <label className="flex items-center justify-between gap-2">
-              <span className="text-[#667085]">Smallest gap that matters</span>
-              <input
-                type="number"
-                value={minGap}
-                onChange={(e) => setMinGap(e.target.value)}
-                className="w-20 rounded border border-[#E5EAF0] bg-[#F5F7FA] px-2 py-1 text-right text-[12px] text-[#172B45]"
-              />
-            </label>
-
-            <label className="flex items-center justify-between gap-2">
-              <span className="text-[#667085]">Smallest group kept</span>
-              <input
-                type="number"
-                value={minGroupSize}
-                onChange={(e) => setMinGroupSize(e.target.value)}
-                className="w-20 rounded border border-[#E5EAF0] bg-[#F5F7FA] px-2 py-1 text-right text-[12px] text-[#172B45]"
-              />
-            </label>
-
-            <label className="flex items-center justify-between gap-2">
-              <span className="text-[#667085]">Confidence</span>
-              <select
-                value={confidence}
-                onChange={(e) => setConfidence(e.target.value)}
-                className="rounded border border-[#E5EAF0] bg-[#F5F7FA] px-2 py-1 text-[12px] font-medium text-[#172B45]"
-              >
-                <option value="90%">90%</option>
-                <option value="95%">95%</option>
-                <option value="99%">99%</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-        <div className="border-t border-[#E5EAF0] pt-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#98A2B3]">
-            Next pair to look at
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setXCol(analysis.nextPair.x);
-              setYCol(analysis.nextPair.y);
-            }}
-            className="mt-1.5 flex w-full items-center justify-between rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2 text-left text-[12px] font-medium text-[#2568B2] hover:border-[#2568B2]"
-          >
-            <span className="truncate">{analysis.nextPair.label}</span>
-            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          </button>
-        </div>
-      </aside>
-
-      {/* Evidence Modal */}
-      <ModalDialog
-        open={evidenceOpen}
-        onClose={() => setEvidenceOpen(false)}
-        title={`Evidence: ${xCol} × ${yCol}`}
-        description={analysis.method}
-      >
-        <div className="space-y-3 text-[13px] text-[#172B45]">
-          <p>{analysis.finding}</p>
-          <p className="text-[#667085]">{analysis.groupDiffSummary}</p>
-          <div className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] p-3 text-[12px] text-[#667085]">
-            {analysis.measureLabel}: <strong className="text-[#172B45]">{analysis.measureValue}</strong> ·
-            Rows analyzed: <strong className="text-[#172B45]">{analysis.rowsUsed}</strong> · Confidence:{' '}
-            <strong className="text-[#172B45]">{confidence}</strong>
-          </div>
-        </div>
-      </ModalDialog>
     </div>
   );
 };

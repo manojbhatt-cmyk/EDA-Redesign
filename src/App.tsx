@@ -132,6 +132,7 @@ export function App() {
                 {activeTab === 'univariate' && (
                   <UnivariateTab
                     onCompareInBivariate={handleOpenInBivariate}
+                    onAskInChat={handleToggleChat}
                     onShowToast={showToast}
                   />
                 )}
@@ -139,6 +140,7 @@ export function App() {
                   <BivariateTab
                     initialPair={pendingBivariatePair}
                     onClearInitialPair={() => setPendingBivariatePair(null)}
+                    onAskInChat={handleToggleChat}
                     onShowToast={showToast}
                   />
                 )}

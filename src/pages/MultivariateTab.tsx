@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
+  Download,
   Filter,
   GitBranch,
   Info,
@@ -12,7 +13,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  CLUSTERS_DATA,
   CORRELATION_MATRIX,
   CORRELATION_VARS,
   DRIVERS_BY_TARGET,
@@ -51,9 +51,6 @@ export const MultivariateTab: React.FC<MultivariateTabProps> = ({
   });
   const [splitCol, setSplitCol] = useState('');
 
-  // Clusters state
-  const [selectedClusterId, setSelectedClusterId] = useState(CLUSTERS_DATA[0].id);
-
   // PCA state
   const [selectedPc, setSelectedPc] = useState(PCA_COMPONENTS[0].pc);
 
@@ -62,10 +59,21 @@ export const MultivariateTab: React.FC<MultivariateTabProps> = ({
   const colVar = CORRELATION_VARS[selectedCell.col];
 
   const driverData = DRIVERS_BY_TARGET[target];
-  const activeCluster = useMemo(
-    () => CLUSTERS_DATA.find((c) => c.id === selectedClusterId) ?? CLUSTERS_DATA[0],
-    [selectedClusterId]
-  );
+
+  const exportLoadingsCsv = () => {
+    const header = 'Component,Variance_Pct,Top_Loadings\n';
+    const rows = PCA_COMPONENTS.map(
+      (c) => `${c.pc},${c.variancePct},"${c.topLoadings}"`
+    ).join('\n');
+    const blob = new Blob([header + rows], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'pca-loadings.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+    onShowToast('Downloaded pca-loadings.csv.', 'success');
+  };
 
   const getCellStyle = (val: number, isDiag: boolean) => {
     if (isDiag) return 'bg-[#F2F4F7] text-[#98A2B3]';
@@ -407,90 +415,20 @@ export const MultivariateTab: React.FC<MultivariateTabProps> = ({
         </section>
       )}
 
-      {/* E. CLUSTERS VIEW */}
+      {/* E. CLUSTERS VIEW (Honest state from transorg-iq-fe: column scan lacks row-level clustering) */}
       {subView === 'clusters' && (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-          <section className="rounded-xl border border-[#E5EAF0] bg-white p-5 xl:col-span-7">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-[16px] font-semibold text-[#172B45]">
-                  Booking Segments (3 Clusters)
-                </h2>
-                <p className="text-[12px] text-[#667085]">
-                  471,720 reservations grouped by stay length, lead time, and rate profile
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              {CLUSTERS_DATA.map((c) => {
-                const isSelected = c.id === activeCluster.id;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setSelectedClusterId(c.id)}
-                    className={`block w-full rounded-xl border p-4 text-left transition-colors ${
-                      isSelected
-                        ? 'border-[#2568B2] bg-[#EBF3FB]/50'
-                        : 'border-[#E5EAF0] bg-white hover:bg-[#F5F7FA]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-2 text-[14px] font-semibold text-[#172B45]">
-                        <span
-                          className="h-3 w-3 rounded-full"
-                          style={{ backgroundColor: c.color }}
-                        />
-                        {c.name}
-                      </span>
-                      <span className="text-[13px] font-bold text-[#2568B2] tabular-nums">
-                        {c.sharePct}% ({c.count})
-                      </span>
-                    </div>
-                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#F2F4F7]">
-                      <div
-                        className="h-full rounded-full"
-                        style={{ width: `${c.sharePct}%`, backgroundColor: c.color }}
-                      />
-                    </div>
-                    <p className="mt-2 text-[12px] text-[#667085]">{c.summary}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          <aside className="rounded-xl border border-[#E5EAF0] bg-white p-5 xl:col-span-5">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[#4FC6DF]" aria-hidden="true" />
-              <h3 className="text-[15px] font-semibold text-[#172B45]">Cluster Characteristics</h3>
-            </div>
-            <div className="mt-3 text-[14px] font-semibold text-[#2568B2]">
-              {activeCluster.name}
-            </div>
-            <p className="mt-1 text-[13px] text-[#667085]">{activeCluster.summary}</p>
-
-            <dl className="mt-4 divide-y divide-[#F2F4F7] rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-4 text-[13px]">
-              <div className="flex justify-between py-2.5">
-                <dt className="text-[#667085]">Records assigned</dt>
-                <dd className="font-semibold text-[#172B45] tabular-nums">{activeCluster.count}</dd>
-              </div>
-              <div className="flex justify-between py-2.5">
-                <dt className="text-[#667085]">Average rate</dt>
-                <dd className="font-semibold text-[#172B45] tabular-nums">{activeCluster.avgRate}</dd>
-              </div>
-              <div className="flex justify-between py-2.5">
-                <dt className="text-[#667085]">Average stay</dt>
-                <dd className="font-semibold text-[#172B45]">{activeCluster.avgNights}</dd>
-              </div>
-              <div className="flex justify-between py-2.5">
-                <dt className="text-[#667085]">Cancellation rate</dt>
-                <dd className="font-semibold text-[#172B45] tabular-nums">{activeCluster.cancelRate}</dd>
-              </div>
-            </dl>
-          </aside>
-        </div>
+        <section className="flex flex-col items-center gap-2 rounded-xl border border-[#E5EAF0] bg-white px-6 py-12 text-center">
+          <Layers className="h-6 w-6 text-[#98A2B3]" aria-hidden="true" />
+          <h2 className="text-[16px] font-semibold text-[#172B45]">
+            Booking segments need the rows
+          </h2>
+          <p className="max-w-lg text-[13px] leading-relaxed text-[#667085]">
+            Grouping rows into clusters means comparing the rows themselves. The scan keeps a
+            summary of each column, not the rows, so no clusters have been found and none are
+            shown here. Correlations, drivers and components are read from the scan and are
+            available.
+          </p>
+        </section>
       )}
 
       {/* F. DIMENSIONALITY VIEW (PCA) */}
@@ -548,12 +486,15 @@ export const MultivariateTab: React.FC<MultivariateTabProps> = ({
 
           <section className="flex flex-col justify-between rounded-xl border border-[#E5EAF0] bg-white p-5 xl:col-span-5">
             <div>
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-[#4FC6DF]" aria-hidden="true" />
               <h3 className="text-[15px] font-semibold text-[#172B45]">
-                2D Projection (PC1 × PC2)
+                Loadings (PC1 × PC2)
               </h3>
-              <p className="mt-0.5 text-[12px] text-[#667085]">
-                Prototype projection showing stay-value (PC1) vs booking-lead risk (PC2)
-              </p>
+            </div>
+            <p className="mt-0.5 text-[12px] text-[#667085]">
+              Where each column sits on the first two components. Columns close together move together.
+            </p>
 
               <div className="mt-4 rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] p-3">
                 <svg viewBox="0 0 320 200" className="h-[190px] w-full" role="img" aria-label="2D PCA projection">
@@ -579,15 +520,11 @@ export const MultivariateTab: React.FC<MultivariateTabProps> = ({
 
             <button
               type="button"
-              onClick={() =>
-                onShowToast(
-                  'Prototype preview: full PCA computation requires backend Python execution.',
-                  'info'
-                )
-              }
-              className="mt-4 w-full rounded-lg border border-[#E5EAF0] px-3 py-2 text-[12px] font-medium text-[#172B45] hover:bg-[#F5F7FA]"
+              onClick={exportLoadingsCsv}
+              className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#E5EAF0] px-3 py-2 text-[12px] font-medium text-[#172B45] hover:bg-[#F5F7FA]"
             >
-              Export loadings summary
+              <Download className="h-3.5 w-3.5 text-[#667085]" aria-hidden="true" />
+              <span>Export loadings CSV</span>
             </button>
           </section>
         </div>
